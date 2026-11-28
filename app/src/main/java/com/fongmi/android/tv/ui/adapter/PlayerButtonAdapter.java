@@ -11,8 +11,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.AdapterPlayerButtonConfigBinding;
 import com.fongmi.android.tv.setting.PlayerButtonSetting;
-import com.fongmi.android.tv.theme.PlayerSettingsRowTheme;
-import com.fongmi.android.tv.theme.ThemeController;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -66,14 +64,10 @@ public class PlayerButtonAdapter extends RecyclerView.Adapter<PlayerButtonAdapte
         holder.binding.visible.setContentDescription(recycler.getContext().getString(item.visible() ? R.string.setting_show : R.string.setting_hide));
         holder.binding.visible.setSelected(item.visible());
         holder.binding.visible.setActivated(item.visible());
-        holder.binding.up.setText(null);
-        holder.binding.down.setText(null);
         holder.binding.up.setEnabled(position > 0);
         holder.binding.up.setFocusable(position > 0);
         holder.binding.down.setEnabled(position < items.size() - 1);
         holder.binding.down.setFocusable(position < items.size() - 1);
-        PlayerSettingsRowTheme.apply(holder.binding.root, holder.binding.name, ThemeController.current(), item.visible());
-        PlayerSettingsRowTheme.applySwitch(holder.binding.visible, ThemeController.current());
         holder.binding.root.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition(), R.id.visible));
         holder.binding.visible.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition(), view.getId()));
         holder.binding.up.setOnClickListener(view -> move(-1, holder.getBindingAdapterPosition(), view.getId()));

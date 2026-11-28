@@ -164,8 +164,6 @@ public class PlayerButtonConfigDialog extends BaseAlertDialog {
             holder.binding.visible.setContentDescription(getString(item.visible() ? R.string.setting_show : R.string.setting_hide));
             holder.binding.visible.setSelected(item.visible());
             holder.binding.visible.setActivated(item.visible());
-            holder.binding.up.setText(null);
-            holder.binding.down.setText(null);
             holder.binding.up.setEnabled(position > 0);
             holder.binding.up.setFocusable(position > 0);
             holder.binding.down.setEnabled(position < items.size() - 1);

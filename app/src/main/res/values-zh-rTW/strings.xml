@@ -3062,6 +3062,9 @@
     <string name="player_audio_pass_through">音訊直通</string>
     <string name="setting_personal_interface_control">介面按鈕</string>
     <string name="setting_player_key">播放按鍵</string>
+<string name="player_preload_next">預載下一集</string>
+    <string name="player_preload_decoder">解碼預熱</string>
+    <string name="player_preload_next_notice">下一集提示</string>
 </resources>
 
 

@@ -14,10 +14,8 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivitySettingInterfaceControlBinding;
-import com.fongmi.android.tv.databinding.AdapterPlayerButtonConfigBinding;
+import com.fongmi.android.tv.databinding.AdapterInterfaceButtonBinding;
 import com.fongmi.android.tv.setting.PlayerButtonSetting;
-import com.fongmi.android.tv.theme.PlayerSettingsRowTheme;
-import com.fongmi.android.tv.theme.ThemeController;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 
 import java.util.ArrayList;
@@ -54,18 +52,19 @@ public class SettingInterfaceControlActivity extends BaseActivity {
 
     private void focus(int position) {
         RecyclerView.ViewHolder holder = mBinding.recycler.findViewHolderForAdapterPosition(position);
-        if (holder != null) holder.itemView.findViewById(R.id.visible).requestFocus();
+        if (holder != null) holder.itemView.findViewById(R.id.value).requestFocus();
     }
 
-    private void toggle(int position, int focusId) {
+    private void toggle(int position) {
         if (position < 0 || position >= items.size()) return;
         Item item = items.get(position);
-        PlayerButtonSetting.putVisible(item.id, !PlayerButtonSetting.isVisible(item.id));
+        PlayerButtonSetting.putVisible(item.id(), !PlayerButtonSetting.isVisible(item.id()));
         mBinding.recycler.getAdapter().notifyItemChanged(position);
-        mBinding.recycler.post(() -> {
-            RecyclerView.ViewHolder holder = mBinding.recycler.findViewHolderForAdapterPosition(position);
-            if (holder != null) holder.itemView.findViewById(focusId).requestFocus();
-        });
+        mBinding.recycler.post(() -> focus(position));
+    }
+
+    private String getSwitch(boolean value) {
+        return getString(value ? R.string.setting_on : R.string.setting_off);
     }
 
     private record Item(String id, @StringRes int name) {
@@ -76,23 +75,16 @@ public class SettingInterfaceControlActivity extends BaseActivity {
         @NonNull
         @Override
         public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new ViewHolder(AdapterPlayerButtonConfigBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+            return new ViewHolder(AdapterInterfaceButtonBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
         }
 
         @Override
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
             Item item = items.get(position);
             holder.binding.name.setText(item.name());
-            boolean visible = PlayerButtonSetting.isVisible(item.id());
-            holder.binding.visible.setImageResource(visible ? R.drawable.ic_player_button_visible : R.drawable.ic_player_button_hidden);
-            holder.binding.visible.setSelected(visible);
-            holder.binding.visible.setActivated(visible);
-            holder.binding.up.setVisibility(android.view.View.GONE);
-            holder.binding.down.setVisibility(android.view.View.GONE);
-            PlayerSettingsRowTheme.apply(holder.binding.root, holder.binding.name, ThemeController.current(), visible);
-            PlayerSettingsRowTheme.applySwitch(holder.binding.visible, ThemeController.current());
-            holder.binding.root.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition(), R.id.visible));
-            holder.binding.visible.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition(), view.getId()));
+            holder.binding.value.setText(getSwitch(PlayerButtonSetting.isVisible(item.id())));
+            holder.binding.root.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition()));
+            holder.binding.value.setOnClickListener(view -> toggle(holder.getBindingAdapterPosition()));
         }
 
         @Override
@@ -102,9 +94,9 @@ public class SettingInterfaceControlActivity extends BaseActivity {
 
         private class ViewHolder extends RecyclerView.ViewHolder {
 
-            private final AdapterPlayerButtonConfigBinding binding;
+            private final AdapterInterfaceButtonBinding binding;
 
-            ViewHolder(AdapterPlayerButtonConfigBinding binding) {
+            ViewHolder(AdapterInterfaceButtonBinding binding) {
                 super(binding.getRoot());
                 this.binding = binding;
             }

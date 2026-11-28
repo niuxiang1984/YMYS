@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.setting;
 
+import com.github.catvod.utils.Prefers;
+
 public class PreloadSetting {
 
     public static final int MIN_THREADS = 1;
@@ -32,6 +34,30 @@ public class PreloadSetting {
 
     public static void putPreload(boolean preload) {
         KernelPerformanceSetting.putPreload(PlayerSetting.getPlayer(), preload);
+    }
+
+    public static boolean isPreloadNext() {
+        return Prefers.getBoolean("preload_next", true);
+    }
+
+    public static void putPreloadNext(boolean preloadNext) {
+        Prefers.put("preload_next", preloadNext);
+    }
+
+    public static boolean isPreloadDecoder() {
+        return Prefers.getBoolean("preload_decoder_prewarming", false);
+    }
+
+    public static void putPreloadDecoder(boolean preloadDecoder) {
+        Prefers.put("preload_decoder_prewarming", preloadDecoder);
+    }
+
+    public static boolean isPreloadNotice() {
+        return Prefers.getBoolean("preload_next_notice", true);
+    }
+
+    public static void putPreloadNotice(boolean notice) {
+        Prefers.put("preload_next_notice", notice);
     }
 
     public static int getPreloadThreads() {

@@ -490,21 +490,18 @@ public final class ChoiceDialog extends DialogFragment {
     }
 
     private void styleItem(MaterialButton button, int position) {
-        ThemeTokens tokens = ThemeController.current();
+        // 与设置页一致：常态透明底白字，聚焦只加白色方框，不再用整块胶囊
+        button.setCornerRadius(dp(4));
+        button.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+        button.setTextColor(ColorStateList.valueOf(Color.WHITE));
         if (!itemEnabled(position)) {
-            button.setTextColor(ColorStateList.valueOf(ThemeEditorUi.withAlpha(tokens.colorOnSurfaceVariant(), 0.45f)));
-            button.setBackgroundTintList(ColorStateList.valueOf(tokens.colorSurfaceContainerHighest()));
-            button.setStrokeColor(ColorStateList.valueOf(tokens.colorOutlineVariant()));
+            button.setAlpha(0.45f);
+            button.setStrokeWidth(0);
             return;
         }
-        boolean on = itemSelected(position);
-        boolean focused = button.isFocused();
-        int text = focused ? tokens.colorOnPrimary() : on ? tokens.colorOnPrimaryContainer() : tokens.colorOnSurface();
-        int bg = focused ? tokens.colorPrimary() : on ? tokens.colorPrimaryContainer() : tokens.colorSurfaceContainer();
-        int stroke = focused ? tokens.colorOnPrimary() : on ? tokens.colorPrimary() : tokens.colorOutline();
-        button.setTextColor(ColorStateList.valueOf(text));
-        button.setBackgroundTintList(ColorStateList.valueOf(bg));
-        button.setStrokeColor(ColorStateList.valueOf(stroke));
+        button.setAlpha(1f);
+        button.setStrokeWidth(button.isFocused() ? dp(2) : 0);
+        button.setStrokeColor(ColorStateList.valueOf(Color.WHITE));
     }
 
     private void onItemClick(int position) {

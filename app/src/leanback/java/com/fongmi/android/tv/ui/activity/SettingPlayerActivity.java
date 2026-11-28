@@ -87,7 +87,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.playerButtons.setOnClickListener(v -> SettingControlActivity.start(this));
         mBinding.interfaceButtons.setOnClickListener(v -> SettingInterfaceControlActivity.start(this));
         mBinding.playKey.setOnClickListener(v -> SettingKeyActivity.start(this));
-        mBinding.preload.setOnClickListener(this::setPreload);
+        mBinding.preload.setOnClickListener(v -> SettingPreloadActivity.start(this));
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.ua.setOnClickListener(this::onUa);
         mBinding.osd.setOnClickListener(this::onOsd);

@@ -3159,6 +3159,9 @@
     <string name="player_audio_pass_through">音频直通</string>
     <string name="setting_personal_interface_control">接口按钮</string>
     <string name="setting_player_key">播放按键</string>
+<string name="player_preload_next">预载下一集</string>
+    <string name="player_preload_decoder">解码预热</string>
+    <string name="player_preload_next_notice">下一集提示</string>
 </resources>
 
 

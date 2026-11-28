@@ -3172,6 +3172,9 @@
     <string name="player_audio_pass_through">Audio pass-through</string>
     <string name="setting_personal_interface_control">Interface buttons</string>
     <string name="setting_player_key">Player keys</string>
+<string name="player_preload_next">Preload next episode</string>
+    <string name="player_preload_decoder">Decoder warm-up</string>
+    <string name="player_preload_next_notice">Next episode notice</string>
 </resources>
 
 
