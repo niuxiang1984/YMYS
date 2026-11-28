@@ -1057,6 +1057,7 @@
     <string name="setting_order_normal">正序</string>
     <string name="setting_order_reverse">倒序</string>
     <string name="setting_off">關</string>
+    <string name="setting_key_control">控制欄</string>
     <string name="setting_on">開</string>
 
     <!-- About -->
@@ -1833,7 +1834,6 @@
         <item>EXO</item>
         <item>IJK</item>
         <item>系統</item>
-        <item>MPV</item>
     </string-array>
 
     <string-array name="select_decode">
@@ -1847,12 +1847,12 @@
         <item>僅切播放核心</item>
         <item>關閉</item>
     </string-array>
+    <string-array name="select_control_key"><item>選單鍵</item><item>下鍵</item></string-array>
 
     <string-array name="select_player_kernel">
         <item>EXO</item>
         <item>IJK</item>
         <item>系統</item>
-        <item>MPV</item>
     </string-array>
     <string-array name="select_mpv_render">
         <item>OpenGL</item>
@@ -3055,6 +3055,7 @@
     <string name="player_engine">播放引擎</string>
     <string name="player_decode_setting">解碼設定</string>
     <string name="player_auto_next">提前切集</string>
+    <string name="player_auto_next_gap_value">%1$d 秒</string>
     <string name="player_session_progress">本次播放進度</string>
     <string name="setting_personal_player_control">播放按鈕</string>
     <string name="player_preload_setting">預載設定</string>

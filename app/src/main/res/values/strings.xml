@@ -1107,6 +1107,7 @@
     <string name="setting_order_normal">Normal</string>
     <string name="setting_order_reverse">Reverse</string>
     <string name="setting_off">Off</string>
+    <string name="setting_key_control">Control bar</string>
     <string name="setting_on">On</string>
 
     <!-- About -->
@@ -1947,7 +1948,6 @@
         <item>EXO</item>
         <item>IJK</item>
         <item>System</item>
-        <item>MPV</item>
     </string-array>
 
     <string-array name="select_decode">
@@ -1966,12 +1966,12 @@
         <item>Surface</item>
         <item>Texture</item>
     </string-array>
+    <string-array name="select_control_key"><item>Menu key</item><item>Down key</item></string-array>
 
     <string-array name="select_player_kernel">
         <item>EXO</item>
         <item>IJK</item>
         <item>System</item>
-        <item>MPV</item>
     </string-array>
     <string-array name="select_mpv_render">
         <item>OpenGL</item>
@@ -3165,6 +3165,7 @@
     <string name="player_engine">Playback engine</string>
     <string name="player_decode_setting">Decode settings</string>
     <string name="player_auto_next">Early next episode</string>
+    <string name="player_auto_next_gap_value">%1$d s</string>
     <string name="player_session_progress">Session progress</string>
     <string name="setting_personal_player_control">Player buttons</string>
     <string name="player_preload_setting">Preload settings</string>

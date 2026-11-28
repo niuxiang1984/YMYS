@@ -17,9 +17,9 @@ import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.dialog.AutoNextDialog;
 import com.fongmi.android.tv.ui.dialog.BufferDialog;
 import com.fongmi.android.tv.ui.dialog.ChoiceDialog;
-import com.fongmi.android.tv.ui.dialog.PlayerButtonConfigDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerKernelDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerOsdDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedDialog;
@@ -82,11 +82,11 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.caption.setOnLongClickListener(this::onCaption);
         mBinding.speed.setOnClickListener(this::onSpeed);
         mBinding.autoChange.setOnClickListener(this::setAutoChange);
-        mBinding.autoNext.setOnClickListener(this::setAutoNext);
+        mBinding.autoNext.setOnClickListener(this::onAutoNext);
         mBinding.sessionProgress.setOnClickListener(this::setSessionProgress);
-        mBinding.playerButtons.setOnClickListener(v -> PlayerButtonConfigDialog.show(this, this::setText));
-        mBinding.interfaceButtons.setOnClickListener(v -> PlayerButtonConfigDialog.show(this, this::setText));
-        mBinding.playKey.setOnClickListener(v -> PlayerButtonConfigDialog.show(this, this::setText));
+        mBinding.playerButtons.setOnClickListener(v -> SettingControlActivity.start(this));
+        mBinding.interfaceButtons.setOnClickListener(v -> SettingInterfaceControlActivity.start(this));
+        mBinding.playKey.setOnClickListener(v -> SettingKeyActivity.start(this));
         mBinding.preload.setOnClickListener(this::setPreload);
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.ua.setOnClickListener(this::onUa);
@@ -102,7 +102,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.captionText.setText(caption[PlayerSetting.isCaption() ? 1 : 0]);
         mBinding.speedText.setText(format.format(PlayerSetting.getSpeed()));
         mBinding.autoChangeText.setText(getSwitch(PlayerSetting.isAutoChange()));
-        mBinding.autoNextText.setText(getSwitch(PlayerSetting.isAutoNext()));
+        mBinding.autoNextText.setText(PlayerSetting.isAutoNext() ? getString(R.string.player_auto_next_gap_value, PlayerSetting.getAutoNextGap()) : getString(R.string.setting_off));
         mBinding.sessionProgressText.setText(getSwitch(PlayerSetting.isSessionProgress()));
         mBinding.preloadText.setText(getSwitch(PreloadSetting.isPreload()));
         mBinding.bufferText.setText(String.valueOf(PlayerSetting.getBuffer()));
@@ -159,9 +159,8 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         setText();
     }
 
-    private void setAutoNext(View view) {
-        PlayerSetting.putAutoNext(!PlayerSetting.isAutoNext());
-        setText();
+    private void onAutoNext(View view) {
+        AutoNextDialog.show(this, this::setText);
     }
 
     private void setSessionProgress(View view) {

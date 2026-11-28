@@ -7223,8 +7223,9 @@ private boolean runtimeSourceOnly;
         PlaybackEventCollector.get().onProgress(mHistory, player());
         if (mHistory.canSave() && mHistory.canSync()) syncHistory();
         if (applyAutoIntroSkip()) return;
-        // 提前切集（原件 player_auto_next）：关闭时不按片尾阈值提前跳下一集
-        if (PlayerSetting.isAutoNext() && mHistory.isEndingReached(position, duration)) {
+        // 提前切集（原件 player_auto_next）：开启时把片尾阈值提前 N 秒，关闭时只用片头片尾设置
+        long gap = PlayerSetting.isAutoNext() ? PlayerSetting.getAutoNextGap() * 1000L : 0;
+        if (mHistory.isEndingReached(position, duration, gap)) {
             checkEnded(false);
         }
     }
@@ -9245,6 +9246,12 @@ private boolean runtimeSourceOnly;
             return true;
         }
         if (isVisible(mBinding.lutQuick)) return dispatchLutQuickKey(event);
+        // 播放按键（原件 control_key）：选菜单键时，菜单键负责呼出控制栏
+        if (isFullscreen() && KeyUtil.isMenuKey(event) && PlayerSetting.isControlKeyMenu() && isGone(mBinding.control.getRoot())) {
+            cancelKeySeek();
+            if (KeyUtil.isActionDown(event)) showControl(getFocus2());
+            return true;
+        }
         if (isFullscreen() && KeyUtil.isMenuKey(event)) {
             cancelKeySeek();
             int menuKey = Setting.getFullscreenMenuKey();

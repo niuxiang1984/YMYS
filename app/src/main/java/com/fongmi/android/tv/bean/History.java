@@ -1170,10 +1170,19 @@ public class History implements Diffable<History> {
      *    避免总时长很短时片尾永不触发。
      */
     public boolean isEndingReached(long position, long duration) {
-        if (getEnding() <= 0 || duration <= 0 || position < 0) return false;
-        if (getEnding() > Constant.getOpEdLimit(duration)) return false;
+        return isEndingReached(position, duration, 0);
+    }
+
+    /**
+     * 额外片尾阈值（提前切集的秒数换算成的毫秒），与片头片尾设置取较大者。
+     */
+    public boolean isEndingReached(long position, long duration, long extraEnding) {
+        if (duration <= 0 || position < 0) return false;
+        long ending = getEnding() > 0 && getEnding() <= Constant.getOpEdLimit(duration) ? getEnding() : 0;
+        ending = Math.max(ending, extraEnding);
+        if (ending <= 0 || ending >= duration) return false;
         if (position < Math.min(ENDING_MIN_PLAYED_MS, duration / 4)) return false;
-        return getEnding() + position >= duration;
+        return ending + position >= duration;
     }
 
     public void resetPlaybackPosition() {
