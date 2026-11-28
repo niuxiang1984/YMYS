@@ -8549,7 +8549,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         buttons.put(PlayerButtonSetting.SPEED, binding.playerSpeed);
         buttons.put(PlayerButtonSetting.SCALE, binding.playerScale);
         buttons.put(PlayerButtonSetting.QUALITY, binding.playerQuality);
-        buttons.put(PlayerButtonSetting.LUT, binding.playerLut);
+        binding.playerLut.setVisibility(android.view.View.GONE);
         buttons.put(PlayerButtonSetting.PARSE, binding.playerParse);
         buttons.put(PlayerButtonSetting.TEXT, binding.playerTextTrack);
         buttons.put(PlayerButtonSetting.AUDIO, binding.playerAudioTrack);
@@ -8574,7 +8574,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         buttons.put(PlayerButtonSetting.PLAY_PARAMS, detailActionView(R.id.playParams, View.class));
         buttons.put(PlayerButtonSetting.MULTI_THREAD_PROXY, detailActionView(R.id.multiThreadProxy, View.class));
         buttons.put(PlayerButtonSetting.CODEC_CAPABILITY, detailActionView(R.id.codecCapability, View.class));
-        buttons.put(PlayerButtonSetting.LUT, detailActionView(R.id.lut, View.class));
+        detailActionView(R.id.lut, View.class).setVisibility(android.view.View.GONE);
         buttons.put(PlayerButtonSetting.SPEED, detailActionView(R.id.speed, View.class));
         buttons.put(PlayerButtonSetting.SCALE, detailActionView(R.id.scale, View.class));
         buttons.put(PlayerButtonSetting.QUALITY, detailActionView(R.id.actionQuality, View.class));

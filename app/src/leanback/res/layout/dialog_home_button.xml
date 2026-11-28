@@ -31,17 +31,19 @@
             android:textSize="16sp"
             tools:text="5/8 enabled" />
 
-        <com.google.android.material.button.MaterialButton
+                <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/reset"
-            style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="40dp"
-            android:layout_marginStart="16dp"
-            android:minHeight="40dp"
-            android:minWidth="72dp"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/selector_control_item"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
             android:text="@string/home_buttons_reset"
-            android:textColor="@color/dialog_tonal_button_text"
-            app:backgroundTint="@color/dialog_tonal_button_bg" />
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 

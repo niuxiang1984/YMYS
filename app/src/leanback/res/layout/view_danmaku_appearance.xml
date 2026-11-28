@@ -219,47 +219,67 @@
         android:text="@string/danmaku_style_mode"
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-    <com.google.android.material.chip.ChipGroup
+        <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/styleChipGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="24dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        android:orientation="horizontal"
+        android:paddingHorizontal="24dp">
 
-        <com.google.android.material.chip.Chip
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/styleNone"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_style_none" />
-
-        <com.google.android.material.chip.Chip
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_style_none"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/styleShadow"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_style_shadow" />
-
-        <com.google.android.material.chip.Chip
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_style_shadow"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/styleStroke"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_style_stroke" />
-
-        <com.google.android.material.chip.Chip
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_style_stroke"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/styleProjection"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_style_projection" />
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_style_projection"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
 
-    </com.google.android.material.chip.ChipGroup>
+    </androidx.appcompat.widget.LinearLayoutCompat>
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/shadowAlphaRow"
@@ -464,39 +484,54 @@
         android:text="@string/danmaku_color_mode"
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-    <com.google.android.material.chip.ChipGroup
+        <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/colorChipGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="24dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        android:orientation="horizontal"
+        android:paddingHorizontal="24dp">
 
-        <com.google.android.material.chip.Chip
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/colorDefault"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_color_default" />
-
-        <com.google.android.material.chip.Chip
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_color_default"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/colorColorful"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_color_colorful" />
-
-        <com.google.android.material.chip.Chip
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_color_colorful"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
+        <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/colorGradient"
-            style="@style/Widget.Material3.Chip.Filter"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/selector_control_item"
             android:focusable="true"
-            android:text="@string/danmaku_color_gradient" />
+            android:focusableInTouchMode="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="@string/danmaku_color_gradient"
+            android:textColor="@color/option_box_text"
+            android:textSize="16sp" />
 
-    </com.google.android.material.chip.ChipGroup>
+    </androidx.appcompat.widget.LinearLayoutCompat>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/colorOverrideHint"

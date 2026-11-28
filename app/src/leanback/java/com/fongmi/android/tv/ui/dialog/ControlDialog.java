@@ -425,7 +425,7 @@ public class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter
         // 这 12 行宿主没有功能态门（宿主可见性的唯一来源就是隐藏开关），可用性恒为 true。
         PlayerButtonSetting.apply(binding.fullscreen, PlayerButtonSetting.FULLSCREEN, true);
         PlayerButtonSetting.apply(binding.panDiagnostic, PlayerButtonSetting.PAN_DIAGNOSTIC, true);
-        PlayerButtonSetting.apply(binding.lut, PlayerButtonSetting.LUT, true);
+        binding.lut.setVisibility(android.view.View.GONE);
         PlayerButtonSetting.apply(binding.reset, PlayerButtonSetting.RESET, true);
         PlayerButtonSetting.apply(binding.repeat, PlayerButtonSetting.REPEAT, true);
         PlayerButtonSetting.apply(binding.timer, PlayerButtonSetting.TIMER, true);

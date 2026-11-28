@@ -24,7 +24,8 @@ public class LutSetting {
     private static final Type STRING_LIST = new TypeToken<List<String>>() {}.getType();
 
     public static boolean isEnabled() {
-        return Prefers.getBoolean(KEY_ENABLED);
+        // 壹米影视：LUT 已停用，所有内核（EXO/IJK/系统）都不再套用 LUT
+        return false;
     }
 
     public static void putEnabled(boolean enabled) {
