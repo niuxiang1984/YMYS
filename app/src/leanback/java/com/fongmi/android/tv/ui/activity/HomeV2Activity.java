@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.Target;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -368,6 +369,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void requestCategory(Class item) {
         if (item == null) return;
         if (item.isHome()) {
+            // 已经在看首页原列表时不再重建，避免焦点刚落到「豆瓣推荐」就闪一下
+            if ("home".equals(mCurrentTypeId) && !mHomeList.isEmpty() && mAdapter.size() > 0) return;
             mCategoryLoading = false;
             mBinding.posterProgress.setVisibility(View.GONE);
             mBinding.posterEmpty.setVisibility(mHomeList.isEmpty() ? View.VISIBLE : View.GONE);
@@ -439,12 +442,14 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         }
         if (TextUtils.isEmpty(info.logo)) {
             mBinding.heroLogoImg.setVisibility(View.GONE);
+            Glide.with(this).clear(mBinding.heroLogoImg);
             mBinding.heroNameText.setText(vod.getName());
             mBinding.heroNameText.setVisibility(View.VISIBLE);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
-            Glide.with(this).load(info.logo).into(mBinding.heroLogoImg);
+            // 每次都按原图解码：复用 ImageView 时若按旧的小尺寸解码会变模糊
+            Glide.with(this).load(info.logo).override(Target.SIZE_ORIGINAL).dontAnimate().into(mBinding.heroLogoImg);
         }
         mBinding.heroMetaText.setText(buildMeta(vod, info));
         mBinding.heroMetaText.setVisibility(View.VISIBLE);

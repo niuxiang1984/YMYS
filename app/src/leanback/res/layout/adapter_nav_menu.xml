@@ -30,9 +30,10 @@
     <View
         android:id="@+id/navMenuLine"
         android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
+        android:layout_height="2.5dp"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="18dp"
+        android:layout_marginBottom="3dp"
         android:background="#ff3b30"
         android:scaleX="0" />
 
