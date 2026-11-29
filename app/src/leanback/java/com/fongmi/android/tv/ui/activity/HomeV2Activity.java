@@ -263,6 +263,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
         mBinding.typeRecycler.setRowHeight(ResUtil.dp2px(40));
         mBinding.typeRecycler.setAdapter(mTypeAdapter = new TypeAdapter(this));
+        mTypeAdapter.attach(mBinding.typeRecycler);
     }
 
     private void setViewModel() {
@@ -372,6 +373,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             // 已经在看首页原列表时不再重建，避免焦点刚落到「豆瓣推荐」就闪一下
             if ("home".equals(mCurrentTypeId) && !mHomeList.isEmpty() && mAdapter.size() > 0) return;
             mCategoryLoading = false;
+            mCurrentTypeId = "home";
             mBinding.posterProgress.setVisibility(View.GONE);
             mBinding.posterEmpty.setVisibility(mHomeList.isEmpty() ? View.VISIBLE : View.GONE);
             mAdapter.clear();

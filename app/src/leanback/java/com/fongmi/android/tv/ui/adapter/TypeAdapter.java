@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -19,6 +20,7 @@ public class TypeAdapter extends RecyclerView.Adapter<TypeAdapter.ViewHolder> {
 
     private final OnClickListener mListener;
     private final List<Class> mItems;
+    private RecyclerView mRecycler;
 
     public TypeAdapter(OnClickListener listener) {
         mListener = listener;
@@ -68,16 +70,25 @@ public class TypeAdapter extends RecyclerView.Adapter<TypeAdapter.ViewHolder> {
         });
     }
 
+    public void attach(RecyclerView recycler) {
+        mRecycler = recycler;
+    }
+
+    /**
+     * 只更新数据与可见子项的 selected 态，不做 notify：notify 会重建 chip 并打断焦点，
+     * 造成聚焦事件重复触发、分类切换被抢回首页列表（即"选中分类不跳转"）。
+     */
     public void setSelected(String typeId) {
-        boolean changed = false;
         for (Class item : mItems) {
-            boolean target = item.getTypeId().equals(typeId == null ? "" : typeId);
-            if (item.isSelected() != target) {
-                item.setSelected(target);
-                changed = true;
-            }
+            item.setSelected(item.getTypeId().equals(typeId == null ? "" : typeId));
         }
-        if (changed) notifyItemRangeChanged(0, mItems.size());
+        RecyclerView recycler = mRecycler;
+        if (recycler == null) return;
+        for (int i = 0; i < recycler.getChildCount(); i++) {
+            View child = recycler.getChildAt(i);
+            int pos = recycler.getChildAdapterPosition(child);
+            if (pos >= 0 && pos < mItems.size()) child.setSelected(mItems.get(pos).isSelected());
+        }
     }
 
     private int getIcon(Class item) {
