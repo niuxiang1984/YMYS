@@ -104,6 +104,38 @@ public class TmdbImageSelector {
         return originalUrl(fallback);
     }
 
+    /** 首页 V2 的剧名 logo：取 images.logos 里的位图（svg 不行），中文优先、英文次之。 */
+    public static String logo(JsonObject detail, String imageBase) {
+        String zh = pickLogo(detail, imageBase, "zh");
+        if (!isEmpty(zh)) return zh;
+        String en = pickLogo(detail, imageBase, "en");
+        if (!isEmpty(en)) return en;
+        return pickLogo(detail, imageBase, null);
+    }
+
+    private static String pickLogo(JsonObject detail, String base, String lang) {
+        String best = "";
+        long bestPixels = -1;
+        double bestVote = -1;
+        for (JsonElement element : array(detail, "images", "logos")) {
+            if (!element.isJsonObject()) continue;
+            JsonObject object = element.getAsJsonObject();
+            String path = string(object, "file_path");
+            if (isEmpty(path) || path.toLowerCase().endsWith(".svg")) continue;
+            String iso = string(object, "iso_639_1");
+            if (lang == null ? !isEmpty(iso) : !lang.equalsIgnoreCase(iso)) continue;
+            long pixels = pixels(integer(object, "width"), integer(object, "height"));
+            double vote = number(object, "vote_average");
+            if (pixels < bestPixels || (pixels == bestPixels && vote <= bestVote)) continue;
+            String url = image(base, path);
+            if (isEmpty(url)) continue;
+            bestPixels = pixels;
+            bestVote = vote;
+            best = url;
+        }
+        return best;
+    }
+
     public static String cardImage(TmdbItem item, boolean landscape) {
         if (item == null) return "";
         return landscape ? item.getBackdropUrl() : item.getPosterUrl();

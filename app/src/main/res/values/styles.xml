@@ -9,6 +9,11 @@
         <item name="cornerSizeTopRight">8dp</item>
     </style>
 
+    <!-- 首页 V2 小卡片：四角全圆 -->
+    <style name="Vod.Card">
+        <item name="cornerSize">8dp</item>
+    </style>
+
     <style name="Vod.Grid.Large">
         <item name="cornerSize">8dp</item>
     </style>

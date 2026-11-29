@@ -1,7 +1,10 @@
 package com.fongmi.android.tv.ui.adapter;
 
+import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -13,14 +16,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 首页 V2 顶部菜单栏（navBar 右侧横滑）。
+ * 261124 首页 V2 顶部菜单栏（navBar 右侧横滑）。
  *
- * <p>条目是"功能入口"而非站点列表：点播 / 搜索 / 收藏 / 历史 / 直播 / 设置 + 换站点。
- * 胶囊底色取原件 {@code bg_v2_site}（#e6202630），聚焦与选中都是设置页同款白框。
+ * <p>顺序固定：首页（小房子）/ 直播 / 搜索 / 历史 / 收藏 / 推送 / 设置；常态半透明白字无底色，
+ * 聚焦时文字放大一点、底部红线从中间向两端展开，左右可无限循环。
  */
 public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHolder> {
 
-    public static final int ACTION_SITE = -1;
+    private static final long LINE_MS = 220L;
+    private static final float TEXT_NORMAL = 15f;
+    private static final float TEXT_FOCUSED = 17f;
 
     public interface OnClickListener {
         void onNavClick(NavItem item);
@@ -30,10 +35,12 @@ public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHold
 
         private final String name;
         private final int action;
+        private final int buttonId;
 
-        public NavItem(String name, int action) {
+        public NavItem(String name, int action, int buttonId) {
             this.name = name;
             this.action = action;
+            this.buttonId = buttonId;
         }
 
         public String getName() {
@@ -43,11 +50,14 @@ public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHold
         public int getAction() {
             return action;
         }
+
+        public int getButtonId() {
+            return buttonId;
+        }
     }
 
     private final OnClickListener listener;
     private final List<NavItem> items = new ArrayList<>();
-    private String selectedName;
 
     public NavMenuAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -56,11 +66,6 @@ public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHold
     public void addAll(List<NavItem> list) {
         items.clear();
         items.addAll(list);
-        notifyDataSetChanged();
-    }
-
-    public void setSelected(String name) {
-        selectedName = name;
         notifyDataSetChanged();
     }
 
@@ -74,8 +79,10 @@ public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         NavItem item = items.get(position);
         holder.text.setText(item.getName());
-        holder.text.setSelected(item.getName().equals(selectedName));
-        holder.text.setOnClickListener(v -> listener.onNavClick(item));
+        holder.item.setTag(R.id.navMenuText, position);
+        holder.text.setTag(R.id.navMenuText, position);
+        holder.item.setOnClickListener(v -> listener.onNavClick(item));
+        holder.applyFocus(holder.item.isFocused(), false);
     }
 
     @Override
@@ -83,13 +90,34 @@ public class NavMenuAdapter extends RecyclerView.Adapter<NavMenuAdapter.ViewHold
         return items.size();
     }
 
+    public int positionOf(View view) {
+        Object tag = view.getTag(R.id.navMenuText);
+        return tag instanceof Integer ? (Integer) tag : -1;
+    }
+
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
+        private final View item;
         private final TextView text;
+        private final View line;
 
-        public ViewHolder(@NonNull android.view.View itemView) {
+        public ViewHolder(@NonNull View itemView) {
             super(itemView);
+            item = itemView;
             text = itemView.findViewById(R.id.navMenuText);
+            line = itemView.findViewById(R.id.navMenuLine);
+            item.setOnFocusChangeListener((v, hasFocus) -> applyFocus(hasFocus, true));
+        }
+
+        private void applyFocus(boolean focused, boolean animate) {
+            float target = focused ? 1f : 0f;
+            line.animate().cancel();
+            if (animate) {
+                line.animate().scaleX(target).setDuration(LINE_MS).setInterpolator(new DecelerateInterpolator()).start();
+            } else {
+                line.setScaleX(target);
+            }
+            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, focused ? TEXT_FOCUSED : TEXT_NORMAL);
         }
     }
 }

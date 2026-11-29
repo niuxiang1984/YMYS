@@ -1,13 +1,21 @@
 package com.fongmi.android.tv.ui.activity;
 
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import android.text.style.ImageSpan;
 import android.view.KeyEvent;
 import android.view.ViewParent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
@@ -15,6 +23,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.bumptech.glide.Glide;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -30,7 +39,8 @@ import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.ui.adapter.NavMenuAdapter;
 import com.fongmi.android.tv.ui.adapter.TypeAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.dialog.SiteDialog;
+import com.fongmi.android.tv.ui.dialog.ConfigDialog;
+import com.fongmi.android.tv.ui.dialog.SiteDrawerDialog;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
@@ -39,6 +49,7 @@ import com.fongmi.android.tv.utils.ResUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 261124 形态的首页 V2：全屏 hero 剧照 + 底部 hero 信息 + 分类 chips + 单行 215dp 海报。
@@ -48,15 +59,27 @@ import java.util.List;
  */
 public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClickListener, TypeAdapter.OnClickListener, NavMenuAdapter.OnClickListener, SiteListener {
 
+    private static final long HOME_LONG_PRESS = 450;
+    private static final long HOME_DOUBLE_CLICK = 300;
+    private static final long HOME_SINGLE_DELAY = 420;
     private ActivityHomeV2Binding mBinding;
     private SiteViewModel mViewModel;
     private ArrayObjectAdapter mAdapter;
     private TypeAdapter mTypeAdapter;
     private NavMenuAdapter mNavMenu;
     private final HeroArtworkResolver mResolver = new HeroArtworkResolver();
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private Runnable mHomeSingleClick;
+    private Runnable mHomeLongClick;
+    private boolean mHomeLongPressed;
+    private long mHomeDownAt;
+    private long mLastHomeUp;
     private String mHeroKey = "";
     private boolean mHomeLoaded;
     private boolean mCategoryLoading;
+    private String mCurrentTypeId = "home";
+    private final List<Class> mTypes = new ArrayList<>();
+    private final List<Vod> mHomeList = new ArrayList<>();
 
     @Override
     protected ViewBinding getBinding() {
@@ -76,25 +99,23 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void setNavMenu() {
         mBinding.navRecycler.setAdapter(mNavMenu = new NavMenuAdapter(this));
         List<NavMenuAdapter.NavItem> items = new ArrayList<>();
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_vod), R.string.home_vod));
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_search), R.string.home_search));
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_keep), R.string.home_keep));
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_history_button), R.string.home_history_button));
-        if (LiveConfig.hasUrl()) items.add(new NavMenuAdapter.NavItem(getString(R.string.home_live), R.string.home_live));
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_setting), R.string.home_setting));
-        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_site), NavMenuAdapter.ACTION_SITE));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_live), R.string.home_live, 1));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_search), R.string.home_search, 2));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_history_button), R.string.home_history_button, 6));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_keep), R.string.home_keep, 3));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_push), R.string.home_push, 4));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_setting), R.string.home_setting, 7));
         mNavMenu.addAll(items);
     }
 
     @Override
     public void onNavClick(NavMenuAdapter.NavItem item) {
         int action = item.getAction();
-        if (action == NavMenuAdapter.ACTION_SITE) SiteDialog.create().show(this);
-        else if (action == R.string.home_vod) focusFirstPoster();
+        if (action == R.string.home_live) LiveActivity.start(this);
         else if (action == R.string.home_search) SearchActivity.start(this);
-        else if (action == R.string.home_keep) KeepActivity.start(this);
         else if (action == R.string.home_history_button) HistoryActivity.start(this);
-        else if (action == R.string.home_live) LiveActivity.start(this);
+        else if (action == R.string.home_keep) KeepActivity.start(this);
+        else if (action == R.string.home_push) PushActivity.start(this);
         else if (action == R.string.home_setting) SettingActivity.start(this);
     }
 
@@ -111,16 +132,125 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     @Override
     protected void initEvent() {
-        mBinding.homeBtn.setOnClickListener(v -> focusFirstPoster());
+        setHomeButton();
+    }
+
+    /**
+     * 261124 小房子三动作：点按 = 右侧滑出站点抽屉，长按 = 刷新首页，双击 = 切换接口。
+     */
+    private void setHomeButton() {
+        mHomeSingleClick = () -> SiteDrawerDialog.create().show(this);
+        mHomeLongClick = () -> {
+            mHomeLongPressed = true;
+            mHandler.removeCallbacks(mHomeSingleClick);
+            refreshHome();
+        };
+        mBinding.homeBtn.setOnClickListener(v -> handleHomeTap());
+        mBinding.homeBtn.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) {
+                    mHomeLongPressed = false;
+                    mHomeDownAt = SystemClock.uptimeMillis();
+                    mHandler.removeCallbacks(mHomeLongClick);
+                    mHandler.postDelayed(mHomeLongClick, HOME_LONG_PRESS);
+                } else if (!mHomeLongPressed) {
+                    // 遥控长按会持续补发 repeat，直接判定长按
+                    mHandler.removeCallbacks(mHomeLongClick);
+                    mHomeLongClick.run();
+                }
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                mHandler.removeCallbacks(mHomeLongClick);
+                boolean longPress = mHomeLongPressed || SystemClock.uptimeMillis() - mHomeDownAt >= HOME_LONG_PRESS;
+                mHomeLongPressed = false;
+                if (longPress) {
+                    mLastHomeUp = 0; // 长按/刷新后重置双击窗口
+                    return true;
+                }
+                handleHomeTap();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * 小房子的点按：键盘 OK 与鼠标/触屏点击共用。300ms 内点两次算双击（切换接口），
+     * 否则延迟 420ms 弹右侧站点抽屉。
+     */
+    private void handleHomeTap() {
+        long now = SystemClock.uptimeMillis();
+        if (now - mLastHomeUp <= HOME_DOUBLE_CLICK) {
+            mLastHomeUp = 0;
+            mHandler.removeCallbacks(mHomeSingleClick);
+            ConfigDialog.create().show(this);
+        } else {
+            mLastHomeUp = now;
+            mHandler.removeCallbacks(mHomeSingleClick);
+            mHandler.postDelayed(mHomeSingleClick, HOME_SINGLE_DELAY);
+        }
+    }
+
+    private void refreshHome() {
+        mHomeLoaded = false;
+        mCategoryLoading = false;
+        mHeroKey = "";
+        mAdapter.clear();
+        mBinding.posterEmpty.setVisibility(View.GONE);
+        requestHome();
+    }
+
+    private void focusNavAt(int position) {
+        mBinding.navRecycler.setSelectedPosition(position);
+        if (focusNavChild(position)) return;
+        mBinding.navRecycler.post(() -> {
+            if (!focusNavChild(position)) mBinding.navRecycler.requestFocus();
+        });
+    }
+
+    private boolean focusNavChild(int position) {
+        for (int i = 0; i < mBinding.navRecycler.getChildCount(); i++) {
+            View child = mBinding.navRecycler.getChildAt(i);
+            if (mBinding.navRecycler.getChildAdapterPosition(child) == position) {
+                child.requestFocus();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean handleNavLoop(int keyCode) {
+        int count = mNavMenu.getItemCount();
+        if (count <= 0) return false;
+        boolean left = keyCode == KeyEvent.KEYCODE_DPAD_LEFT;
+        if (getCurrentFocus() == mBinding.homeBtn) {
+            focusNavAt(left ? count - 1 : 0);
+            return true;
+        }
+        if (!focusInside(mBinding.navRecycler)) return false;
+        View focus = getCurrentFocus();
+        if (focus == null) return false;
+        int position = mNavMenu.positionOf(focus);
+        if (position < 0) return false;
+        if (left) {
+            if (position == 0) mBinding.homeBtn.requestFocus();
+            else focusNavAt(position - 1);
+        } else {
+            if (position == count - 1) mBinding.homeBtn.requestFocus();
+            else focusNavAt(position + 1);
+        }
+        return true;
     }
 
     private void setRecycler() {
         Style style = Style.rect();
-        int cardHeight = ResUtil.dp2px(215);
-        int cardWidth = (int) (cardHeight * style.getRatio());
-        mAdapter = new ArrayObjectAdapter(new VodPresenter(this, style, new int[]{cardWidth, cardHeight}));
+        int imageHeight = ResUtil.dp2px(180);
+        int cardWidth = ResUtil.dp2px(120);
+        mAdapter = new ArrayObjectAdapter(new VodPresenter(this, style, new int[]{cardWidth, imageHeight}, true));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter));
-        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(16));
+        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(10));
         mBinding.recycler.setOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
@@ -129,7 +259,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 if (object instanceof Vod) updateHero((Vod) object);
             }
         });
-        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(16));
+        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
         mBinding.typeRecycler.setRowHeight(ResUtil.dp2px(40));
         mBinding.typeRecycler.setAdapter(mTypeAdapter = new TypeAdapter(this));
     }
@@ -184,11 +314,21 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             if (!mCategoryLoading) mBinding.posterEmpty.setVisibility(View.VISIBLE);
             return;
         }
+        boolean fromHome = !mCategoryLoading;
         mHomeLoaded = true;
         mCategoryLoading = false;
         mBinding.posterProgress.setVisibility(View.GONE);
         mBinding.posterEmpty.setVisibility(View.GONE);
-        if (mTypeAdapter.getItemCount() == 0 && !result.getTypes().isEmpty()) applyTypes(result.getTypes());
+        if (fromHome) {
+            mCurrentTypeId = "home";
+            mHomeList.clear();
+            mHomeList.addAll(list);
+            if (!result.getTypes().isEmpty()) {
+                mTypes.clear();
+                mTypes.addAll(result.getTypes());
+            }
+        }
+        if (mTypeAdapter.getItemCount() == 0 || (fromHome && !hasHomeChip())) applyTypes(mTypes.isEmpty() ? result.getTypes() : mTypes);
         mAdapter.clear();
         mAdapter.addAll(0, list);
         mBinding.recycler.setSelectedPosition(0);
@@ -197,14 +337,51 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void applyTypes(List<Class> types) {
-        mTypeAdapter.addAll(types);
+        mTypeAdapter.addAll(buildTypes(types));
         mBinding.typeRecycler.setVisibility(types.isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.typeRecycler.setSelectedPosition(0);
     }
 
+    /**
+     * 261124 首页分类行：接口有数据时在第 1 位插入虚拟分类「更新推荐」（typeId=home），
+     * 选中它就是首页原始列表（不走分类接口）。
+     */
+    private List<Class> buildTypes(List<Class> types) {
+        List<Class> out = new ArrayList<>();
+        if (!mHomeList.isEmpty()) {
+            Class home = new Class();
+            home.setTypeName(getString(R.string.home_recommend));
+            home.setTypeId("home");
+            out.add(home);
+        }
+        out.addAll(types);
+        return out;
+    }
+
+    private boolean hasHomeChip() {
+        for (int i = 0; i < mTypeAdapter.getItemCount(); i++) {
+            if (mTypeAdapter.get(i).isHome()) return true;
+        }
+        return false;
+    }
+
     private void requestCategory(Class item) {
         if (item == null) return;
+        if (item.isHome()) {
+            mCategoryLoading = false;
+            mBinding.posterProgress.setVisibility(View.GONE);
+            mBinding.posterEmpty.setVisibility(mHomeList.isEmpty() ? View.VISIBLE : View.GONE);
+            mAdapter.clear();
+            mAdapter.addAll(0, mHomeList);
+            mBinding.recycler.setSelectedPosition(0);
+            mTypeAdapter.setSelected(item.getTypeId());
+            if (!mHomeList.isEmpty()) updateHero(mHomeList.get(0));
+            return;
+        }
+        if (TextUtils.equals(item.getTypeId(), mCurrentTypeId)) return;
+        mCurrentTypeId = item.getTypeId();
         mCategoryLoading = true;
+        mTypeAdapter.setSelected(item.getTypeId());
         mBinding.posterProgress.setVisibility(View.VISIBLE);
         mViewModel.categoryContent(homeKey(), item.getTypeId(), "1", true, new HashMap<>());
     }
@@ -226,37 +403,104 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private boolean focusNavMenu() {
-        mBinding.navRecycler.setSelectedPosition(0);
-        boolean focused = mBinding.navRecycler.requestFocus();
-        if (focused) return true;
-        View child = mBinding.navRecycler.getChildAt(0);
-        if (child != null && child.requestFocus()) return true;
-        mBinding.navRecycler.post(() -> {
-            mBinding.navRecycler.setSelectedPosition(0);
-            View c = mBinding.navRecycler.getChildAt(0);
-            if (c != null) c.requestFocus();
-            else mBinding.navRecycler.requestFocus();
-        });
+        focusNavAt(0);
         return true;
     }
 
     private void updateHero(Vod vod) {
         if (vod == null) return;
+        mBinding.heroLogoImg.setVisibility(View.GONE);
         mBinding.heroNameText.setText(vod.getName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
-        String meta = vod.getRemarks();
-        mBinding.heroMetaText.setText(meta);
-        mBinding.heroMetaText.setVisibility(TextUtils.isEmpty(meta) ? View.INVISIBLE : View.VISIBLE);
+        mBinding.heroMetaText.setText(buildMeta(vod, null));
+        mBinding.heroMetaText.setVisibility(View.VISIBLE);
         String desc = vod.getContent();
         mBinding.heroDescText.setText(desc);
         mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
+        mBinding.posterCard.setVisibility(View.GONE);
         mHeroKey = vod.getName() + "|" + vod.getId();
         String key = mHeroKey;
-        mResolver.resolve(vod.getName(), url -> {
+        int year = parseYear(vod.getYear());
+        mResolver.resolve(vod.getName(), year, info -> {
             if (isFinishing() || !key.equals(mHeroKey)) return;
-            if (TextUtils.isEmpty(url)) return;
-            mBinding.heroBg.loadArtwork(url);
+            applyHero(vod, info);
         });
+    }
+
+    /** TMDB 信息到手后补齐：logo 剧名、三行简介、双评分，无横版图时右侧放竖海报。 */
+    private void applyHero(Vod vod, HeroArtworkResolver.HeroInfo info) {
+        if (info == null) return;
+        if (TextUtils.isEmpty(info.backdrop)) {
+            mBinding.heroBg.loadArtwork("");
+            showPosterCard(vod);
+        } else {
+            mBinding.heroBg.loadArtwork(info.backdrop);
+            mBinding.posterCard.setVisibility(View.GONE);
+        }
+        if (TextUtils.isEmpty(info.logo)) {
+            mBinding.heroLogoImg.setVisibility(View.GONE);
+            mBinding.heroNameText.setText(vod.getName());
+            mBinding.heroNameText.setVisibility(View.VISIBLE);
+        } else {
+            mBinding.heroNameText.setVisibility(View.GONE);
+            mBinding.heroLogoImg.setVisibility(View.VISIBLE);
+            Glide.with(this).load(info.logo).into(mBinding.heroLogoImg);
+        }
+        mBinding.heroMetaText.setText(buildMeta(vod, info));
+        mBinding.heroMetaText.setVisibility(View.VISIBLE);
+        String desc = TextUtils.isEmpty(info.overview) ? vod.getContent() : info.overview;
+        mBinding.heroDescText.setText(desc);
+        mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void showPosterCard(Vod vod) {
+        String pic = vod.getPic();
+        if (TextUtils.isEmpty(pic)) {
+            mBinding.posterCard.setVisibility(View.GONE);
+            return;
+        }
+        mBinding.posterCard.setVisibility(View.VISIBLE);
+        Glide.with(this).load(pic).into(mBinding.posterCardImg);
+    }
+
+    /** 第一行：上映日期 · 更新集数 · 类型 · TMDB 分 · 豆瓣分（评分带图标）。 */
+    private CharSequence buildMeta(Vod vod, HeroArtworkResolver.HeroInfo info) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        String year = info != null && !TextUtils.isEmpty(info.date) ? info.date.substring(0, Math.min(4, info.date.length())) : vod.getYear();
+        appendPart(sb, year);
+        appendPart(sb, vod.getRemarks());
+        String type = vod.getTypeName();
+        if (TextUtils.isEmpty(type) && info != null) type = info.genre;
+        appendPart(sb, type);
+        if (info != null && info.vote > 0) appendScore(sb, R.drawable.ic_tmdb_logo, info.vote);
+        if (info != null && info.douban > 0) appendScore(sb, R.drawable.ic_douban_dou, info.douban);
+        return sb;
+    }
+
+    private void appendPart(SpannableStringBuilder sb, String value) {
+        if (TextUtils.isEmpty(value)) return;
+        if (sb.length() > 0) sb.append(" · ");
+        sb.append(value.trim());
+    }
+
+    private void appendScore(SpannableStringBuilder sb, int res, double value) {
+        sb.append(" · ");
+        Drawable drawable = ContextCompat.getDrawable(this, res);
+        if (drawable != null) {
+            int size = ResUtil.dp2px(16);
+            drawable.setBounds(0, 0, size, size);
+            sb.append(" ", new ImageSpan(drawable, ImageSpan.ALIGN_BOTTOM), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        sb.append(" ").append(String.format(Locale.US, "%.1f", value));
+    }
+
+    private int parseYear(String value) {
+        if (TextUtils.isEmpty(value)) return 0;
+        try {
+            return Integer.parseInt(value.trim().substring(0, 4));
+        } catch (Throwable e) {
+            return 0;
+        }
     }
 
     private void showEmpty() {
@@ -306,14 +550,14 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 SettingActivity.start(this);
                 return true;
             }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler)) {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler) && !focusInside(mBinding.homeBtn)) {
                 boolean hasChips = mBinding.typeRecycler.getVisibility() == View.VISIBLE;
+                // 261124：从分类行上移优先落到左侧小房子，而不是第一个菜单项
                 if (!hasChips || focusInside(mBinding.typeRecycler)) {
-                    boolean focused = focusNavMenu();
-                    android.util.Log.d("HomeV2", "UP->nav chips=" + hasChips + " ok=" + focused + " cur=" + getCurrentFocus());
-                    if (focused) return true;
+                    if (mBinding.homeBtn.requestFocus()) return true;
                 }
             }
+            if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode)) return true;
         }
         return super.dispatchKeyEvent(event);
     }

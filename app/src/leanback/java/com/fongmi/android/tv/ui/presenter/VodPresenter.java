@@ -23,21 +23,25 @@ public class VodPresenter extends Presenter {
     private final OnClickListener listener;
     private final Style style;
     private final int[] size;
+    private final boolean plain;
 
     public VodPresenter(OnClickListener listener) {
         this(listener, Style.rect());
     }
 
     public VodPresenter(OnClickListener listener, Style style) {
-        this.listener = listener;
-        this.style = style;
-        this.size = Product.getSpec(style);
+        this(listener, style, Product.getSpec(style));
     }
 
     public VodPresenter(OnClickListener listener, Style style, int[] size) {
+        this(listener, style, size, false);
+    }
+
+    public VodPresenter(OnClickListener listener, Style style, int[] size, boolean plain) {
         this.listener = listener;
         this.style = style;
         this.size = size;
+        this.plain = plain;
     }
 
     public interface OnClickListener {
@@ -53,7 +57,7 @@ public class VodPresenter extends Presenter {
         return switch (style.getViewType()) {
             case ViewType.LIST -> new VodListHolder(AdapterVodListBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
             case ViewType.OVAL -> new VodOvalHolder(AdapterVodOvalBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener).size(size);
-            default -> new VodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener).size(size);
+            default -> new VodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener).size(size).plain(plain);
         };
     }
 

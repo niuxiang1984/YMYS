@@ -62,6 +62,22 @@ public class TypeAdapter extends RecyclerView.Adapter<TypeAdapter.ViewHolder> {
         holder.binding.text.setListener(() -> mListener.onRefresh(item));
         holder.binding.text.setLongPressListener(() -> mListener.onLongPress(item));
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
+        // 261124：分类行左右移动焦点即自动切换，不必再按确定
+        holder.binding.getRoot().setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) mListener.onItemClick(item);
+        });
+    }
+
+    public void setSelected(String typeId) {
+        boolean changed = false;
+        for (Class item : mItems) {
+            boolean target = item.getTypeId().equals(typeId == null ? "" : typeId);
+            if (item.isSelected() != target) {
+                item.setSelected(target);
+                changed = true;
+            }
+        }
+        if (changed) notifyItemRangeChanged(0, mItems.size());
     }
 
     private int getIcon(Class item) {

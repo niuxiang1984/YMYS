@@ -161,4 +161,9 @@
         <item name="android:letterSpacing">0.1</item>
     </style>
 
-</resources>
+
+    <!-- 261124 V2 首页右侧站点抽屉的滑入/滑出动画 -->
+    <style name="Animation.V2.SiteDrawer" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/v2_drawer_in</item>
+        <item name="android:windowExitAnimation">@anim/v2_drawer_out</item>
+    </style></resources>

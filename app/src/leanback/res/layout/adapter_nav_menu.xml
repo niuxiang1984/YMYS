@@ -1,18 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.AppCompatTextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/navMenuText"
+<!-- 261124 顶部菜单项：常态半透明白字无底，聚焦时文字放大 + 底部红线从中间向两端展开 -->
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/navMenuItem"
     android:layout_width="wrap_content"
-    android:layout_height="32dp"
-    android:layout_marginTop="16dp"
-    android:layout_marginEnd="10dp"
-    android:background="@drawable/selector_nav_menu"
+    android:layout_height="39dp"
+    android:layout_marginEnd="8dp"
+    android:background="@android:color/transparent"
     android:clickable="true"
+    android:defaultFocusHighlightEnabled="false"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:gravity="center"
-    android:includeFontPadding="false"
-    android:paddingStart="15dp"
-    android:paddingEnd="15dp"
-    android:singleLine="true"
-    android:textColor="@color/selector_nav_menu_text"
-    android:textSize="14sp" />
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.AppCompatTextView
+        android:id="@+id/navMenuText"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:duplicateParentState="true"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:singleLine="true"
+        android:textColor="@color/selector_nav_text"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <View
+        android:id="@+id/navMenuLine"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:background="#ff3b30"
+        android:scaleX="0" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

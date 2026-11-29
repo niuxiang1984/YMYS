@@ -5,15 +5,24 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:foreground="@drawable/selector_vod">
+    android:focusableInTouchMode="true">
 
-    <com.google.android.material.imageview.ShapeableImageView
-        android:id="@+id/image"
+    <!-- 焦点框只包海报本身，不包下面的名称：thumb 复制父容器状态以显示 selector_vod -->
+    <FrameLayout
+        android:id="@+id/thumb"
         android:layout_width="match_parent"
         android:layout_height="80dp"
-        android:background="?attr/colorSurfaceContainer"
-        app:shapeAppearanceOverlay="@style/Vod.Grid" />
+        android:duplicateParentState="true"
+        android:foreground="@drawable/selector_vod">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?attr/colorSurfaceContainer"
+            app:shapeAppearanceOverlay="@style/Vod.Card" />
+
+    </FrameLayout>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/year"
@@ -54,17 +63,19 @@
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/image"
-        android:layout_alignStart="@+id/image"
-        android:layout_alignEnd="@+id/image"
-        android:background="@drawable/shape_vod_name"
-        android:ellipsize="marquee"
+        android:layout_height="22dp"
+        android:layout_marginTop="4dp"
+        android:layout_below="@+id/thumb"
+        android:layout_alignStart="@+id/thumb"
+        android:layout_alignEnd="@+id/thumb"
+        android:background="@android:color/transparent"
+        android:ellipsize="end"
         android:gravity="center"
-        android:padding="6dp"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
         android:singleLine="true"
         android:textColor="?attr/webhtvColorOnWallpaper"
-        android:textSize="16sp"
+        android:textSize="13sp"
         tools:text="蜘蛛人" />
 
 </RelativeLayout>

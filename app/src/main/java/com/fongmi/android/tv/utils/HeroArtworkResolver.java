@@ -6,8 +6,11 @@ import android.text.TextUtils;
 
 import com.fongmi.android.tv.bean.TmdbConfig;
 import com.fongmi.android.tv.bean.TmdbItem;
+import com.fongmi.android.tv.service.PersonalRecommendationService;
 import com.fongmi.android.tv.service.TmdbService;
 import com.fongmi.android.tv.setting.Setting;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.LinkedHashMap;
@@ -17,16 +20,49 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 首页 V2 hero 取图链路：片名 → TMDB search → detail(images) → 横版海报。
+ * 首页 V2 hero 的信息链路：片名 → TMDB search → detail(images) 一次性取出
+ * 背景图、剧名 logo、上映日期、类型、评分、简介，另外补一次豆瓣评分。
  *
- * <p>国产剧的 backdrop 基本都带文字标记，所以这里不做无字筛选，直接取分辨率/投票最优的横版图
- * （见 {@link TmdbImageSelector#heroBackdrop}）。结果按片名进程内缓存，失败的也缓存空串，
- * 避免焦点在长列表上滑动时反复打 TMDB；TMDB 侧还有文件缓存兜底。
+ * <p>结果按片名进程内缓存，失败的也缓存空对象，避免焦点在长列表上滑动时反复打 TMDB。
  */
 public final class HeroArtworkResolver {
 
     public interface Callback {
-        void onArtwork(String url);
+        void onInfo(HeroInfo info);
+    }
+
+    /** hero 需要展示的全部字段，字段为空表示 TMDB 没给。 */
+    public static final class HeroInfo {
+
+        public static final HeroInfo EMPTY = new HeroInfo("", "", "", "", "", "", 0, 0, "", 0);
+
+        public final String backdrop;
+        public final String logo;
+        public final String overview;
+        public final String date;
+        public final String genre;
+        public final String mediaType;
+        public final double vote;
+        public final double douban;
+        public final String doubanTitle;
+        public final int episodes;
+
+        public HeroInfo(String backdrop, String logo, String overview, String date, String genre, String mediaType, double vote, double douban, String doubanTitle, int episodes) {
+            this.backdrop = backdrop;
+            this.logo = logo;
+            this.overview = overview;
+            this.date = date;
+            this.genre = genre;
+            this.mediaType = mediaType;
+            this.vote = vote;
+            this.douban = douban;
+            this.doubanTitle = doubanTitle;
+            this.episodes = episodes;
+        }
+
+        public HeroInfo withDouban(double douban, String doubanTitle) {
+            return new HeroInfo(backdrop, logo, overview, date, genre, mediaType, vote, douban, doubanTitle, episodes);
+        }
     }
 
     private static final int CACHE_SIZE = 80;
@@ -35,50 +71,127 @@ public final class HeroArtworkResolver {
         thread.setDaemon(true);
         return thread;
     });
+    private static final ExecutorService DOUBAN_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "hero-douban");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final TmdbService service = new TmdbService();
+    private final PersonalRecommendationService doubanService = new PersonalRecommendationService();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Map<String, String> cache = new LinkedHashMap<>(CACHE_SIZE, 0.75f, true) {
+    private final Map<String, HeroInfo> cache = new LinkedHashMap<>(CACHE_SIZE, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, HeroInfo> eldest) {
             return size() > CACHE_SIZE;
         }
     };
 
-    public void resolve(String name, Callback callback) {
+    public void resolve(String name, int year, Callback callback) {
         String key = name == null ? "" : name.trim();
         if (TextUtils.isEmpty(key)) {
-            callback.onArtwork("");
+            callback.onInfo(HeroInfo.EMPTY);
             return;
         }
-        String hit;
+        HeroInfo hit;
         synchronized (cache) {
             hit = cache.get(key);
         }
         if (hit != null) {
-            callback.onArtwork(hit);
+            callback.onInfo(hit);
             return;
         }
         EXECUTOR.execute(() -> {
-            String url = load(key);
+            HeroInfo base = load(key, year);
             synchronized (cache) {
-                cache.put(key, url);
+                cache.put(key, base);
             }
-            main.post(() -> callback.onArtwork(url));
+            main.post(() -> callback.onInfo(base));
+            if (base == HeroInfo.EMPTY) return;
+            DOUBAN_EXECUTOR.execute(() -> {
+                double douban = fetchDouban(base.doubanTitle.isEmpty() ? key : base.doubanTitle, base.mediaType, year);
+                if (douban <= 0) return;
+                HeroInfo merged = base.withDouban(douban, base.doubanTitle);
+                synchronized (cache) {
+                    cache.put(key, merged);
+                }
+                main.post(() -> callback.onInfo(merged));
+            });
         });
     }
 
-    private String load(String keyword) {
+    private double fetchDouban(String title, String mediaType, int year) {
+        try {
+            PersonalRecommendationService.DoubanRating rating = doubanService.loadDoubanRating(title, mediaType, year);
+            return rating == null || rating.isEmpty() ? 0 : rating.getRating();
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private HeroInfo load(String keyword, int year) {
         try {
             TmdbConfig config = TmdbConfig.objectFrom(Setting.getTmdbConfig());
-            if (config == null || !config.isReady()) return "";
+            if (config == null || !config.isReady()) return HeroInfo.EMPTY;
             List<TmdbItem> items = service.search(keyword, config);
-            if (items.isEmpty()) return "";
-            JsonObject detail = service.detail(items.get(0), config, false);
-            String url = TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase());
-            return TmdbImageSelector.tierUrl(url, "w1280");
+            if (items.isEmpty()) return HeroInfo.EMPTY;
+            TmdbItem item = items.get(0);
+            JsonObject detail = service.detail(item, config, false);
+            String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1280");
+            String logo = TmdbImageSelector.originalUrl(TmdbImageSelector.logo(detail, config.getImageBase()));
+            String overview = string(detail, "overview");
+            String date = string(detail, "release_date", "first_air_date", "air_date");
+            String genre = firstGenre(detail);
+            String mediaType = item.getMediaType();
+            double vote = number(detail, "vote_average");
+            int episodes = integer(detail, "number_of_episodes");
+            return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, overview, date, genre, mediaType, vote, 0, "", episodes);
         } catch (Throwable e) {
-            return "";
+            return HeroInfo.EMPTY;
         }
+    }
+
+    private String firstGenre(JsonObject detail) {
+        JsonArray genres = detail.has("genres") && detail.get("genres").isJsonArray() ? detail.getAsJsonArray("genres") : null;
+        if (genres == null || genres.isEmpty()) return "";
+        JsonElement element = genres.get(0);
+        if (!element.isJsonObject()) return "";
+        return string(element.getAsJsonObject(), "name");
+    }
+
+    private String string(JsonObject object, String... keys) {
+        if (object == null) return "";
+        for (String key : keys) {
+            try {
+                if (object.has(key) && !object.get(key).isJsonNull()) {
+                    String value = object.get(key).getAsString();
+                    if (!TextUtils.isEmpty(value)) return value;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return "";
+    }
+
+    private int integer(JsonObject object, String key) {
+        try {
+            if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0;
+            return object.get(key).getAsInt();
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private double number(JsonObject object, String key) {
+        try {
+            if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0;
+            return object.get(key).getAsDouble();
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private boolean isEmpty(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }
