@@ -68,6 +68,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private static final long HOME_LONG_PRESS = 450;
     private static final long HOME_DOUBLE_CLICK = 300;
     private static final long HOME_SINGLE_DELAY = 420;
+    /** 剧照超过这个时间还没铺上来，就先摆出壁纸 + 竖海报小卡片。 */
+    private static final long POSTER_CARD_DELAY = 260;
     private ActivityHomeV2Binding mBinding;
     private SiteViewModel mViewModel;
     private ArrayObjectAdapter mAdapter;
@@ -86,8 +88,13 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private String mCurrentTypeId = "home";
     private String mPendingTypeId;
     private Runnable mCategoryTask;
+    private Runnable mPosterCardTask;
+    private Class mPendingClass;
+    private int mCategoryRetry;
     private final List<Class> mTypes = new ArrayList<>();
     private final List<Vod> mHomeList = new ArrayList<>();
+    /** 261124 的 R0：切过的分类结果按 typeId 缓存，切回来直接显示，不再赌站点接口这次能不能返回。 */
+    private final HashMap<String, List<Vod>> mTypeCache = new HashMap<>();
 
     @Override
     protected ViewBinding getBinding() {
@@ -312,6 +319,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void onResult(Result result) {
         if (isFinishing()) return;
         List<Vod> list = result.getList();
+        boolean fromHome = !mCategoryLoading;
         if (list.isEmpty()) {
             if (!mHomeLoaded && !result.getTypes().isEmpty()) {
                 mHomeLoaded = true;
@@ -319,29 +327,46 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 requestCategory(result.getTypes().get(0));
                 return;
             }
+            // 站点分类接口（豆瓣）经常直接回空，先自动补一次；仍空才认定这个分类没内容
+            if (!fromHome && mCategoryRetry < 1 && mPendingClass != null && !TextUtils.isEmpty(mPendingTypeId)) {
+                mCategoryRetry++;
+                Class retry = mPendingClass;
+                mHandler.postDelayed(() -> {
+                    if (isFinishing() || !TextUtils.equals(retry.getTypeId(), mPendingTypeId)) return;
+                    mCategoryLoading = true;
+                    mBinding.posterProgress.setVisibility(View.VISIBLE);
+                    mViewModel.categoryContent(homeKey(), retry.getTypeId(), "1", true, new HashMap<>());
+                }, 400);
+                return;
+            }
             mBinding.posterProgress.setVisibility(View.GONE);
             mCategoryLoading = false;
             mPendingTypeId = null;
-            // 分类请求空返回：把 chips 的高亮退回上一个真正生效的分类，别让高亮和列表对不上
+            mPendingClass = null;
+            // 分类请求空返回：列表保持空态（已清），chip 高亮退回上一个真正生效的分类
             mTypeAdapter.setSelected(mCurrentTypeId);
             mBinding.posterEmpty.setVisibility(View.VISIBLE);
             return;
         }
-        boolean fromHome = !mCategoryLoading;
         mHomeLoaded = true;
         mCategoryLoading = false;
         mBinding.posterProgress.setVisibility(View.GONE);
         mBinding.posterEmpty.setVisibility(View.GONE);
+        mCategoryRetry = 0;
         if (fromHome) {
             mCurrentTypeId = "home";
             mHomeList.clear();
             mHomeList.addAll(list);
+            mTypeCache.clear();
             if (!result.getTypes().isEmpty()) {
                 mTypes.clear();
                 mTypes.addAll(result.getTypes());
             }
         } else if (!TextUtils.isEmpty(mPendingTypeId)) {
             mCurrentTypeId = mPendingTypeId;
+            if (mTypeCache.size() > 30) mTypeCache.clear();
+            mTypeCache.put(mPendingTypeId, new ArrayList<>(list));
+            mPendingClass = null;
         }
         if (mTypeAdapter.getItemCount() == 0 || (fromHome && !hasHomeChip())) applyTypes(mTypes.isEmpty() ? result.getTypes() : mTypes);
         mAdapter.clear();
@@ -391,6 +416,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             }
             mCategoryLoading = false;
             mCurrentTypeId = "home";
+            mPendingTypeId = null;
+            mPendingClass = null;
+            mCategoryRetry = 0;
             mBinding.posterProgress.setVisibility(View.GONE);
             mBinding.posterEmpty.setVisibility(mHomeList.isEmpty() ? View.VISIBLE : View.GONE);
             mAdapter.clear();
@@ -401,8 +429,31 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             return;
         }
         if (TextUtils.equals(item.getTypeId(), mCurrentTypeId)) return;
+        // 261124 的 R0：这个分类之前成功加载过，直接拿缓存显示，别再去赌站点接口
+        List<Vod> cached = mTypeCache.get(item.getTypeId());
+        if (cached != null && !cached.isEmpty()) {
+            if (mCategoryTask != null) {
+                mHandler.removeCallbacks(mCategoryTask);
+                mCategoryTask = null;
+            }
+            mPendingTypeId = null;
+            mPendingClass = null;
+            mCategoryRetry = 0;
+            mCategoryLoading = false;
+            mCurrentTypeId = item.getTypeId();
+            mBinding.posterProgress.setVisibility(View.GONE);
+            mBinding.posterEmpty.setVisibility(View.GONE);
+            mAdapter.clear();
+            mAdapter.addAll(0, cached);
+            mBinding.recycler.setSelectedPosition(0);
+            mTypeAdapter.setSelected(item.getTypeId());
+            updateHero(cached.get(0));
+            return;
+        }
         // 只在请求真正落地后才认这个分类，避免一次请求失败后 mCurrentTypeId 先变、之后同分类被去重锁死（表现为"切不过去"）
         mPendingTypeId = item.getTypeId();
+        mPendingClass = item;
+        mCategoryRetry = 0;
         mTypeAdapter.setSelected(item.getTypeId());
         // 焦点划过一排 chips 会连续触发很多次，先做 180ms 去抖：只发最后停住的那个分类，
         // 否则多个并发请求返回顺序不定，晚回来的旧分类会把刚切好的列表盖掉（表现为"点了不跳转"）
@@ -419,6 +470,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (TextUtils.equals(item.getTypeId(), mCurrentTypeId)) return;
         mCategoryLoading = true;
         mBinding.posterProgress.setVisibility(View.VISIBLE);
+        mBinding.posterEmpty.setVisibility(View.GONE);
+        // 261124 发请求前就 C0.clear()：先清掉旧分类的卡片，别让"热门推荐"的内容挂在"热门电影"下面
+        mAdapter.clear();
         mViewModel.categoryContent(homeKey(), item.getTypeId(), "1", true, new HashMap<>());
     }
 
@@ -453,7 +507,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         String desc = vod.getContent();
         mBinding.heroDescText.setText(desc);
         mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
-        mBinding.posterCard.setVisibility(View.GONE);
+        hidePosterCard();
         mHeroKey = vod.getName() + "|" + vod.getId();
         String key = mHeroKey;
         int year = parseYear(vod.getYear());
@@ -466,13 +520,15 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     /** TMDB 信息到手后补齐：logo 剧名、三行简介、双评分，无横版图时右侧放竖海报。 */
     private void applyHero(Vod vod, HeroArtworkResolver.HeroInfo info) {
         if (info == null) return;
-        if (TextUtils.isEmpty(info.backdrop)) {
+        hidePosterCard();
+        if (!TextUtils.isEmpty(info.backdrop)) {
+            // 先在旧背景上盖新剧照（快网下无缝）；超过 260ms 还没铺上来就丢掉旧图，
+            // 换成原始 App 壁纸 + 右侧竖海报小卡片，等剧照到位再把卡片收掉
+            mBinding.heroBg.loadArtwork(info.backdrop, this::hidePosterCard, () -> showPosterCard(vod, info.poster));
+            schedulePosterCard(vod, info.poster, info.backdrop);
+        } else {
             mBinding.heroBg.loadArtwork("");
             showPosterCard(vod, info.poster);
-        } else {
-            // 有剧照但加载失败、或图片根本不是横版剧照（综艺拼图/竖图）时，右侧补竖版小卡片
-            mBinding.posterCard.setVisibility(View.GONE);
-            mBinding.heroBg.loadArtwork(info.backdrop, () -> showPosterCard(vod, info.poster));
         }
         if (TextUtils.isEmpty(info.logo)) {
             showHeroName(vod);
@@ -509,6 +565,29 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         Glide.with(this).clear(mBinding.heroLogoImg);
         mBinding.heroNameText.setText(vod.getName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
+    }
+
+    /** 剧照迟迟没铺上来时：丢掉旧背景换成原始壁纸 + 小卡片，并重新拉一次剧照等着盖回去。 */
+    private void schedulePosterCard(Vod vod, String tmdbPoster, String backdrop) {
+        hidePosterCard();
+        mPosterCardTask = () -> {
+            mPosterCardTask = null;
+            mBinding.heroBg.loadArtwork("");
+            showPosterCard(vod, tmdbPoster);
+            if (!TextUtils.isEmpty(backdrop)) {
+                mBinding.heroBg.loadArtwork(backdrop, this::hidePosterCard, () -> {
+                });
+            }
+        };
+        mHandler.postDelayed(mPosterCardTask, POSTER_CARD_DELAY);
+    }
+
+    private void hidePosterCard() {
+        if (mPosterCardTask != null) {
+            mHandler.removeCallbacks(mPosterCardTask);
+            mPosterCardTask = null;
+        }
+        mBinding.posterCard.setVisibility(View.GONE);
     }
 
     private void showPosterCard(Vod vod, String tmdbPoster) {
@@ -578,11 +657,16 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     @Override
     public void onItemClick(Vod item) {
         if (item == null || item.isAction()) return;
-        // 跨分类/跨站点填充的列表里，卡片自带的 site 才是能查到详情的那个；
-        // 没有 site 信息或 id 为空时再退回首页站点与名称，避免"点了不进详情"
+        // 261124 的首页卡片点击（j(Vod)）：folder 是「二级分类入口」，必须当分类列表打开，
+        // 之前一律当视频跳，遇到 folder 卡片就会卡住/没反应——这就是"热门推荐里点热门电影不跳"的来源
         String key = TextUtils.isEmpty(item.getSiteKey()) ? homeKey() : item.getSiteKey();
+        if (item.isFolder()) {
+            VodActivity.start(this, key, Result.folder(item));
+            return;
+        }
+        // 站点 key 与 id 照 261124 取（当前首页站点 + vod.id），备注一并带过去给详情页顶部
         String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
-        VideoActivity.start(this, key, id, item.getName(), item.getPic());
+        VideoActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
     }
 
     @Override

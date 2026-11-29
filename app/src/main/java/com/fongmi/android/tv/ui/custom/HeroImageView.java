@@ -72,19 +72,28 @@ public class HeroImageView extends AppCompatImageView {
         loadArtwork(url, null);
     }
 
-    /**
-     * 带"不合用"回调的版本：图加载失败、或图片宽高比明显不是横版剧照（综艺拼图/竖图）时，
-     * 回调让上层把右侧竖版小卡片补出来。
-     */
     public void loadArtwork(String url, @Nullable Runnable onUnfit) {
+        loadArtwork(url, null, onUnfit);
+    }
+
+    /**
+     * 带"已铺好"回调的版本：图真正铺上去之后回调上层把占位的小卡片收掉；
+     * 加载失败或图片明显不是横版剧照时走 onUnfit，让上层继续用原始背景 + 小卡片。
+     */
+    public void loadArtwork(String url, @Nullable Runnable onReady, @Nullable Runnable onUnfit) {
         if (TextUtils.isEmpty(url)) {
             loadedUrl = null;
             lastUnfit = false;
+            clearTarget();
             setHeroBitmap(null);
             return;
         }
         if (TextUtils.equals(url, loadedUrl)) {
-            if (lastUnfit && onUnfit != null) onUnfit.run();
+            if (lastUnfit) {
+                if (onUnfit != null) onUnfit.run();
+            } else if (onReady != null) {
+                onReady.run();
+            }
             return;
         }
         loadedUrl = url;
@@ -98,11 +107,16 @@ public class HeroImageView extends AppCompatImageView {
                     setHeroBitmap(bitmap);
                     lastUnfit = bitmap.getWidth() > 0 && bitmap.getHeight() > 0
                             && bitmap.getWidth() / (float) bitmap.getHeight() < 1.5f;
-                    if (lastUnfit && onUnfit != null) onUnfit.run();
+                    if (lastUnfit) {
+                        if (onUnfit != null) onUnfit.run();
+                    } else if (onReady != null) {
+                        onReady.run();
+                    }
                 } else {
                     setAlpha(0f);
                     setImageDrawable(resource);
                     animate().alpha(1f).setDuration(FADE_MS).start();
+                    if (onReady != null) onReady.run();
                 }
             }
 
