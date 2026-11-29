@@ -84,6 +84,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private boolean mHomeLoaded;
     private boolean mCategoryLoading;
     private String mCurrentTypeId = "home";
+    private String mPendingTypeId;
+    private Runnable mCategoryTask;
     private final List<Class> mTypes = new ArrayList<>();
     private final List<Vod> mHomeList = new ArrayList<>();
 
@@ -318,7 +320,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 return;
             }
             mBinding.posterProgress.setVisibility(View.GONE);
-            if (!mCategoryLoading) mBinding.posterEmpty.setVisibility(View.VISIBLE);
+            mCategoryLoading = false;
+            mPendingTypeId = null;
+            // 分类请求空返回：把 chips 的高亮退回上一个真正生效的分类，别让高亮和列表对不上
+            mTypeAdapter.setSelected(mCurrentTypeId);
+            mBinding.posterEmpty.setVisibility(View.VISIBLE);
             return;
         }
         boolean fromHome = !mCategoryLoading;
@@ -334,6 +340,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 mTypes.clear();
                 mTypes.addAll(result.getTypes());
             }
+        } else if (!TextUtils.isEmpty(mPendingTypeId)) {
+            mCurrentTypeId = mPendingTypeId;
         }
         if (mTypeAdapter.getItemCount() == 0 || (fromHome && !hasHomeChip())) applyTypes(mTypes.isEmpty() ? result.getTypes() : mTypes);
         mAdapter.clear();
@@ -377,6 +385,10 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (item.isHome()) {
             // 已经在看首页原列表时不再重建，避免焦点刚落到「豆瓣推荐」就闪一下
             if ("home".equals(mCurrentTypeId) && !mHomeList.isEmpty() && mAdapter.size() > 0) return;
+            if (mCategoryTask != null) {
+                mHandler.removeCallbacks(mCategoryTask);
+                mCategoryTask = null;
+            }
             mCategoryLoading = false;
             mCurrentTypeId = "home";
             mBinding.posterProgress.setVisibility(View.GONE);
@@ -389,9 +401,23 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             return;
         }
         if (TextUtils.equals(item.getTypeId(), mCurrentTypeId)) return;
-        mCurrentTypeId = item.getTypeId();
-        mCategoryLoading = true;
+        // 只在请求真正落地后才认这个分类，避免一次请求失败后 mCurrentTypeId 先变、之后同分类被去重锁死（表现为"切不过去"）
+        mPendingTypeId = item.getTypeId();
         mTypeAdapter.setSelected(item.getTypeId());
+        // 焦点划过一排 chips 会连续触发很多次，先做 180ms 去抖：只发最后停住的那个分类，
+        // 否则多个并发请求返回顺序不定，晚回来的旧分类会把刚切好的列表盖掉（表现为"点了不跳转"）
+        if (mCategoryTask != null) mHandler.removeCallbacks(mCategoryTask);
+        Class target = item;
+        mCategoryTask = () -> doRequestCategory(target);
+        mHandler.postDelayed(mCategoryTask, 180);
+    }
+
+    private void doRequestCategory(Class item) {
+        mCategoryTask = null;
+        if (item == null || isFinishing()) return;
+        if (!TextUtils.equals(item.getTypeId(), mPendingTypeId)) return;
+        if (TextUtils.equals(item.getTypeId(), mCurrentTypeId)) return;
+        mCategoryLoading = true;
         mBinding.posterProgress.setVisibility(View.VISIBLE);
         mViewModel.categoryContent(homeKey(), item.getTypeId(), "1", true, new HashMap<>());
     }
@@ -442,20 +468,20 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (info == null) return;
         if (TextUtils.isEmpty(info.backdrop)) {
             mBinding.heroBg.loadArtwork("");
-            showPosterCard(vod);
+            showPosterCard(vod, info.poster);
         } else {
             // 有剧照但加载失败、或图片根本不是横版剧照（综艺拼图/竖图）时，右侧补竖版小卡片
             mBinding.posterCard.setVisibility(View.GONE);
-            mBinding.heroBg.loadArtwork(info.backdrop, () -> showPosterCard(vod));
+            mBinding.heroBg.loadArtwork(info.backdrop, () -> showPosterCard(vod, info.poster));
         }
         if (TextUtils.isEmpty(info.logo)) {
             showHeroName(vod);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
-            // 原图（TMDB logo 有的上万像素）直接用 SIZE_ORIGINAL 会触发 "Canvas: trying to draw too large
-            // bitmap" 崩溃，这里把解码上限锁在 1600×700（按原比例保留，不会拉伸），显示区最大 360dp×92dp 也够清晰
-            Glide.with(this).load(info.logo).override(1600, 700).dontAnimate()
+            // logo 已按 261124 的路径取 w500 档位（≤500px，最长边），不再有上万像素原图，
+            // 直接交给 ImageView 按 72dp 高 + adjustViewBounds 缩放即可（不再 override，避免裁切变形）
+            Glide.with(this).load(info.logo).dontAnimate()
                     .listener(new RequestListener<Drawable>() {
                         @Override
                         public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
@@ -485,8 +511,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.heroNameText.setVisibility(View.VISIBLE);
     }
 
-    private void showPosterCard(Vod vod) {
-        String pic = vod.getPic();
+    private void showPosterCard(Vod vod, String tmdbPoster) {
+        // 站点列表的 pic 常常是空的，这时用 TMDB 的竖版海报兜底
+        String pic = TextUtils.isEmpty(vod.getPic()) ? tmdbPoster : vod.getPic();
         if (TextUtils.isEmpty(pic)) {
             mBinding.posterCard.setVisibility(View.GONE);
             return;
@@ -551,7 +578,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     @Override
     public void onItemClick(Vod item) {
         if (item == null || item.isAction()) return;
-        VideoActivity.start(this, homeKey(), item.getId(), item.getName(), item.getPic());
+        // 跨分类/跨站点填充的列表里，卡片自带的 site 才是能查到详情的那个；
+        // 没有 site 信息或 id 为空时再退回首页站点与名称，避免"点了不进详情"
+        String key = TextUtils.isEmpty(item.getSiteKey()) ? homeKey() : item.getSiteKey();
+        String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
+        VideoActivity.start(this, key, id, item.getName(), item.getPic());
     }
 
     @Override

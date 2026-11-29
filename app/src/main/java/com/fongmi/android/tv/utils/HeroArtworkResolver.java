@@ -34,10 +34,11 @@ public final class HeroArtworkResolver {
     /** hero 需要展示的全部字段，字段为空表示 TMDB 没给。 */
     public static final class HeroInfo {
 
-        public static final HeroInfo EMPTY = new HeroInfo("", "", "", "", "", "", 0, 0, "", 0);
+        public static final HeroInfo EMPTY = new HeroInfo("", "", "", "", "", "", "", 0, 0, "", 0);
 
         public final String backdrop;
         public final String logo;
+        public final String poster;
         public final String overview;
         public final String date;
         public final String genre;
@@ -47,9 +48,10 @@ public final class HeroArtworkResolver {
         public final String doubanTitle;
         public final int episodes;
 
-        public HeroInfo(String backdrop, String logo, String overview, String date, String genre, String mediaType, double vote, double douban, String doubanTitle, int episodes) {
+        public HeroInfo(String backdrop, String logo, String poster, String overview, String date, String genre, String mediaType, double vote, double douban, String doubanTitle, int episodes) {
             this.backdrop = backdrop;
             this.logo = logo;
+            this.poster = poster;
             this.overview = overview;
             this.date = date;
             this.genre = genre;
@@ -61,7 +63,7 @@ public final class HeroArtworkResolver {
         }
 
         public HeroInfo withDouban(double douban, String doubanTitle) {
-            return new HeroInfo(backdrop, logo, overview, date, genre, mediaType, vote, douban, doubanTitle, episodes);
+            return new HeroInfo(backdrop, logo, poster, overview, date, genre, mediaType, vote, douban, doubanTitle, episodes);
         }
     }
 
@@ -149,15 +151,17 @@ public final class HeroArtworkResolver {
             if (items.isEmpty()) return HeroInfo.EMPTY;
             TmdbItem item = items.get(0);
             JsonObject detail = service.detail(item, config, false);
-            String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1280");
-            String logo = TmdbImageSelector.originalUrl(TmdbImageSelector.logo(detail, config.getImageBase()));
+            String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1920");
+            String logo = TmdbImageSelector.logo(detail, config.getImageBase());
+            // 首页列表里的 pic 有时是空字符串（站点只给名字/id），右侧竖版小卡片就靠这张 TMDB 海报
+            String poster = TmdbImageSelector.tierUrl(TmdbImageSelector.poster(detail, config.getImageBase(), ""), "w342");
             String overview = string(detail, "overview");
             String date = string(detail, "release_date", "first_air_date", "air_date");
             String genre = firstGenre(detail);
             String mediaType = item.getMediaType();
             double vote = number(detail, "vote_average");
             int episodes = integer(detail, "number_of_episodes");
-            return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, overview, date, genre, mediaType, vote, 0, "", episodes);
+            return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes);
         } catch (Throwable e) {
             return HeroInfo.EMPTY;
         }

@@ -127,7 +127,9 @@ public class TmdbImageSelector {
             long pixels = pixels(integer(object, "width"), integer(object, "height"));
             double vote = number(object, "vote_average");
             if (pixels < bestPixels || (pixels == bestPixels && vote <= bestVote)) continue;
-            String url = image(base, path);
+            // 261124 原件的 tmdb_image_base 就是 https://images.tmdb.org/t/p/w500，logo 直接拼在它后面：
+            // 取 w500 档位（不是 original），既和原件观感/体积一致，也不会解码出上千万像素的大图
+            String url = tierUrl(image(base, path), "w500");
             if (isEmpty(url)) continue;
             bestPixels = pixels;
             bestVote = vote;

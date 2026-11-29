@@ -47,6 +47,11 @@ import okhttp3.Response;
 
 public class TmdbService {
 
+    /** TMDB 的 include_image_language 只认 ISO 639-1 基础码（zh/en），带区域码会被当无效值忽略、只剩无语言图，
+     *  于是中文竖版 logo、纯英文 logo 全被筛掉，首页 hero 就只能落回文字。 */
+    private static final String IMAGE_LANGS = "zh,en,null";
+
+
     private static final long DAY = TimeUnit.DAYS.toMillis(1);
     private static final long DETAIL_CACHE_TTL = DAY * 7;
     private static final long SEARCH_CACHE_TTL = DAY;
@@ -189,7 +194,7 @@ public class TmdbService {
         return apiBuilder(config.getApiBase() + "/" + item.getMediaType() + "/" + item.getTmdbId(), config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", disambiguation ? disambiguationAppend(item) : detailAppend(item, includeRelated))
-                .addQueryParameter("include_image_language", requestLanguage(config) + ",null")
+                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build()
                 .toString();
     }
@@ -199,7 +204,7 @@ public class TmdbService {
         HttpUrl url = apiBuilder(config.getApiBase() + "/tv/" + item.getTmdbId() + "/season/" + seasonNumber, config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", "images,credits,aggregate_credits,translations")
-                .addQueryParameter("include_image_language", requestLanguage(config) + ",null")
+                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build();
         return requestJson(url.toString(), config, "season", seasonCacheKey(item, seasonNumber, config), SEASON_CACHE_TTL, "TMDB 分季返回为空", "TMDB 分季失败: HTTP ");
     }
@@ -213,7 +218,7 @@ public class TmdbService {
         HttpUrl url = apiBuilder(config.getApiBase() + "/tv/" + item.getTmdbId() + "/season/" + seasonNumber, config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", "images,credits,aggregate_credits,translations")
-                .addQueryParameter("include_image_language", requestLanguage(config) + ",null")
+                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build();
         return requestJson(url.toString(), config, "season", seasonCacheKey(item, seasonNumber, config), seasonCacheTtl(detail), "TMDB 分季返回为空", "TMDB 分季失败: HTTP ", refresh);
     }
@@ -223,7 +228,7 @@ public class TmdbService {
         HttpUrl url = apiBuilder(config.getApiBase() + "/tv/" + item.getTmdbId() + "/season/" + seasonNumber + "/episode/" + episodeNumber, config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", "images,credits,translations")
-                .addQueryParameter("include_image_language", requestLanguage(config) + ",null")
+                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build();
         return requestJson(url.toString(), config, "episode", episodeCacheKey(item, seasonNumber, episodeNumber, config), seasonCacheTtl(detail), "TMDB 单集返回为空", "TMDB 单集失败: HTTP ");
     }
@@ -233,7 +238,7 @@ public class TmdbService {
         HttpUrl url = apiBuilder(config.getApiBase() + "/tv/" + tmdbId + "/season/" + seasonNumber + "/episode/" + episodeNumber, config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", "images,credits,translations")
-                .addQueryParameter("include_image_language", requestLanguage(config) + ",null")
+                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build();
         return requestJson(url.toString(), config, "episode", episodeCacheKey(tmdbId, seasonNumber, episodeNumber, config), SEASON_CACHE_TTL, "TMDB 单集返回为空", "TMDB 单集失败: HTTP ");
     }
