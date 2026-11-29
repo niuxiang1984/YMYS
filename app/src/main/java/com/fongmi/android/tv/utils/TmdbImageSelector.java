@@ -36,33 +36,24 @@ public class TmdbImageSelector {
     }
 
     /**
-     * 首页 V2 hero 背景，按"横版无字"优先：
-     * <ol>
-     *   <li>{@code images.backdrops} 中 {@code iso_639_1} 为空（TMDB 里即无文字版）</li>
-     *   <li>{@code images.stills} 中 {@code iso_639_1} 为空（横版剧照；剧集 detail 不返回时跳过）</li>
-     *   <li>根 {@code backdrop_path}</li>
-     *   <li>竖版无字海报兜底</li>
-     * </ol>
+     * 首页 V2 hero 背景。国产剧的 backdrops 基本都带语言标记（图里带字），不做无字筛选：
+     * 直接优先横版海报（backdrops 里像素/投票最优），再退横版剧照，最后竖版海报。
      */
     public static String heroBackdrop(JsonObject detail, String imageBase, String backdropBase) {
-        String backdrop = textless(detail, backdropBase, "backdrops", Orientation.LANDSCAPE);
-        if (!isEmpty(backdrop)) return backdrop;
-        String still = textless(detail, backdropBase, "stills", Orientation.LANDSCAPE);
+        List<String> backdrops = backdrops(detail, backdropBase, 1);
+        if (!backdrops.isEmpty() && !isEmpty(backdrops.get(0))) return backdrops.get(0);
+        String still = best(detail, backdropBase, "stills", Orientation.LANDSCAPE);
         if (!isEmpty(still)) return still;
-        String root = image(backdropBase, string(detail, "backdrop_path"));
-        if (!isEmpty(root)) return root;
-        String poster = textless(detail, imageBase, "posters", Orientation.PORTRAIT);
-        if (!isEmpty(poster)) return poster;
-        return heroPosterTier(poster(detail, imageBase, string(detail, "poster_path")));
+        List<String> posters = posters(detail, imageBase, 1);
+        if (!posters.isEmpty() && !isEmpty(posters.get(0))) return posters.get(0);
+        return originalUrl(string(detail, "poster_path"));
     }
 
-    private static String textless(JsonObject detail, String base, String key, Orientation orientation) {
+    private static String best(JsonObject detail, String base, String key, Orientation orientation) {
         List<Candidate> candidates = new ArrayList<>();
         for (JsonElement element : array(detail, "images", key)) {
             if (!element.isJsonObject()) continue;
             JsonObject object = element.getAsJsonObject();
-            // iso_639_1 为 null/空 = TMDB 标记的无语言文字图；有值的都是带文字版，hero 不要。
-            if (!isEmpty(string(object, "iso_639_1"))) continue;
             String url = image(base, string(object, "file_path"));
             if (isEmpty(url)) continue;
             int width = integer(object, "width");

@@ -2,12 +2,21 @@ package com.fongmi.android.tv.ui.custom;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatImageView;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
+import com.fongmi.android.tv.utils.ResUtil;
 
 /**
  * 首页 V2 的 hero 大图容器。
@@ -18,6 +27,9 @@ import androidx.appcompat.widget.AppCompatImageView;
 public class HeroImageView extends AppCompatImageView {
 
     private static final long FADE_MS = 260L;
+
+    private String loadedUrl;
+    private CustomTarget<Drawable> target;
 
     public HeroImageView(Context context) {
         this(context, null);
@@ -46,6 +58,58 @@ public class HeroImageView extends AppCompatImageView {
         setAlpha(0f);
         setImageBitmap(bitmap);
         animate().alpha(1f).setDuration(FADE_MS).start();
+    }
+
+    /**
+     * 按 URL 载入整屏尺寸的 hero 图；同一张图不重复加载，换图沿用淡入。
+     */
+    public void loadArtwork(String url) {
+        if (TextUtils.isEmpty(url)) {
+            loadedUrl = null;
+            setHeroBitmap(null);
+            return;
+        }
+        if (TextUtils.equals(url, loadedUrl)) return;
+        loadedUrl = url;
+        clearTarget();
+        target = new CustomTarget<Drawable>() {
+            @Override
+            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                if (resource instanceof BitmapDrawable) {
+                    setHeroBitmap(((BitmapDrawable) resource).getBitmap());
+                } else {
+                    setAlpha(0f);
+                    setImageDrawable(resource);
+                    animate().alpha(1f).setDuration(FADE_MS).start();
+                }
+            }
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+            }
+        };
+        try {
+            Glide.with(this).load(url)
+                    .override(ResUtil.getScreenWidth(), ResUtil.getScreenHeight())
+                    .centerCrop()
+                    .into(target);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void clearTarget() {
+        if (target == null) return;
+        try {
+            Glide.with(this).clear(target);
+        } catch (Throwable ignored) {
+        }
+        target = null;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        clearTarget();
+        super.onDetachedFromWindow();
     }
 
     /**
