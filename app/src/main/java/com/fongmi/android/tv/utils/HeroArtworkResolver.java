@@ -87,8 +87,20 @@ public final class HeroArtworkResolver {
         }
     };
 
+    /** 去掉片名尾部的"第X季 / 第X部 / Season N / S01"：只用剧名本体去搜 TMDB 海报。 */
+    private static final java.util.regex.Pattern SEASON_TAIL = java.util.regex.Pattern.compile(
+            "\\s*\\(?\\s*(第\\s*[0-9一二三四五六七八九十百零两]+\\s*季|第\\s*[0-9一二三四五六七八九十百零两]+\\s*部|season\\s*\\d+|s\\d{1,2})\\s*\\)?\\s*$",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    public static String stripSeason(String name) {
+        if (TextUtils.isEmpty(name)) return "";
+        String out = SEASON_TAIL.matcher(name.trim()).replaceAll("");
+        out = out.replaceAll("\\s+", " ").trim();
+        return TextUtils.isEmpty(out) ? name.trim() : out;
+    }
+
     public void resolve(String name, int year, Callback callback) {
-        String key = name == null ? "" : name.trim();
+        String key = stripSeason(name);
         if (TextUtils.isEmpty(key)) {
             callback.onInfo(HeroInfo.EMPTY);
             return;

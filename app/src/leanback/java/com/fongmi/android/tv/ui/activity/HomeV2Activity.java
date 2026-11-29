@@ -10,7 +10,9 @@ import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.view.KeyEvent;
+import android.view.Gravity;
 import android.view.ViewParent;
+import android.widget.FrameLayout;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -24,6 +26,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
@@ -439,19 +444,31 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             mBinding.heroBg.loadArtwork("");
             showPosterCard(vod);
         } else {
-            mBinding.heroBg.loadArtwork(info.backdrop);
+            // 有剧照但加载失败、或图片根本不是横版剧照（综艺拼图/竖图）时，右侧补竖版小卡片
             mBinding.posterCard.setVisibility(View.GONE);
+            mBinding.heroBg.loadArtwork(info.backdrop, () -> showPosterCard(vod));
         }
         if (TextUtils.isEmpty(info.logo)) {
-            mBinding.heroLogoImg.setVisibility(View.GONE);
-            Glide.with(this).clear(mBinding.heroLogoImg);
-            mBinding.heroNameText.setText(vod.getName());
-            mBinding.heroNameText.setVisibility(View.VISIBLE);
+            showHeroName(vod);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
-            // 每次都按原图解码：复用 ImageView 时若按旧的小尺寸解码会变模糊
-            Glide.with(this).load(info.logo).override(Target.SIZE_ORIGINAL).dontAnimate().into(mBinding.heroLogoImg);
+            // 原图（TMDB logo 有的上万像素）直接用 SIZE_ORIGINAL 会触发 "Canvas: trying to draw too large
+            // bitmap" 崩溃，这里把解码上限锁在 1600×700（按原比例保留，不会拉伸），显示区最大 360dp×92dp 也够清晰
+            Glide.with(this).load(info.logo).override(1600, 700).dontAnimate()
+                    .listener(new RequestListener<Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
+                            showHeroName(vod);
+                            return false;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target, DataSource dataSource, boolean isFirstResource) {
+                            return false;
+                        }
+                    })
+                    .into(mBinding.heroLogoImg);
         }
         mBinding.heroMetaText.setText(buildMeta(vod, info));
         mBinding.heroMetaText.setVisibility(View.VISIBLE);
@@ -460,13 +477,28 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
     }
 
+    /** 没有 TMDB logo（或 logo 加载失败）时用大号剧名文字顶上。 */
+    private void showHeroName(Vod vod) {
+        mBinding.heroLogoImg.setVisibility(View.GONE);
+        Glide.with(this).clear(mBinding.heroLogoImg);
+        mBinding.heroNameText.setText(vod.getName());
+        mBinding.heroNameText.setVisibility(View.VISIBLE);
+    }
+
     private void showPosterCard(Vod vod) {
         String pic = vod.getPic();
         if (TextUtils.isEmpty(pic)) {
             mBinding.posterCard.setVisibility(View.GONE);
             return;
         }
+        // 尺寸与位置在代码里再钉一次：XML 里靠 gravity/margin 排布时，实测会被 measure 塌成 padding 大小
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ResUtil.dp2px(150), ResUtil.dp2px(210), Gravity.END | Gravity.TOP);
+        lp.topMargin = ResUtil.dp2px(72);
+        lp.rightMargin = ResUtil.dp2px(80);
+        mBinding.posterCard.setLayoutParams(lp);
         mBinding.posterCard.setVisibility(View.VISIBLE);
+        mBinding.posterCard.bringToFront();
         Glide.with(this).load(pic).into(mBinding.posterCardImg);
     }
 

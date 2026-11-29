@@ -14,7 +14,11 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatImageView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -29,6 +33,7 @@ public class HeroImageView extends AppCompatImageView {
     private static final long FADE_MS = 260L;
 
     private String loadedUrl;
+    private boolean lastUnfit;
     private CustomTarget<Drawable> target;
 
     public HeroImageView(Context context) {
@@ -64,19 +69,36 @@ public class HeroImageView extends AppCompatImageView {
      * 按 URL 载入整屏尺寸的 hero 图；同一张图不重复加载，换图沿用淡入。
      */
     public void loadArtwork(String url) {
+        loadArtwork(url, null);
+    }
+
+    /**
+     * 带"不合用"回调的版本：图加载失败、或图片宽高比明显不是横版剧照（综艺拼图/竖图）时，
+     * 回调让上层把右侧竖版小卡片补出来。
+     */
+    public void loadArtwork(String url, @Nullable Runnable onUnfit) {
         if (TextUtils.isEmpty(url)) {
             loadedUrl = null;
+            lastUnfit = false;
             setHeroBitmap(null);
             return;
         }
-        if (TextUtils.equals(url, loadedUrl)) return;
+        if (TextUtils.equals(url, loadedUrl)) {
+            if (lastUnfit && onUnfit != null) onUnfit.run();
+            return;
+        }
         loadedUrl = url;
+        lastUnfit = false;
         clearTarget();
         target = new CustomTarget<Drawable>() {
             @Override
             public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
                 if (resource instanceof BitmapDrawable) {
-                    setHeroBitmap(((BitmapDrawable) resource).getBitmap());
+                    Bitmap bitmap = ((BitmapDrawable) resource).getBitmap();
+                    setHeroBitmap(bitmap);
+                    lastUnfit = bitmap.getWidth() > 0 && bitmap.getHeight() > 0
+                            && bitmap.getWidth() / (float) bitmap.getHeight() < 1.5f;
+                    if (lastUnfit && onUnfit != null) onUnfit.run();
                 } else {
                     setAlpha(0f);
                     setImageDrawable(resource);
@@ -92,6 +114,19 @@ public class HeroImageView extends AppCompatImageView {
             Glide.with(this).load(url)
                     .override(ResUtil.getScreenWidth(), ResUtil.getScreenHeight())
                     .centerCrop()
+                    .listener(new RequestListener<Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target1, boolean isFirstResource) {
+                            lastUnfit = true;
+                            if (onUnfit != null) onUnfit.run();
+                            return false;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target1, DataSource dataSource, boolean isFirstResource) {
+                            return false;
+                        }
+                    })
                     .into(target);
         } catch (Throwable ignored) {
         }

@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.holder;
 
+import android.view.animation.DecelerateInterpolator;
+
 import androidx.annotation.NonNull;
 
 import com.bumptech.glide.Glide;
@@ -10,6 +12,8 @@ import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.ImgUtil;
 
 public class VodRectHolder extends BaseVodHolder {
+
+    private static final float FOCUS_SCALE = 1.06f;
 
     private final VodPresenter.OnClickListener listener;
     private final AdapterVodRectBinding binding;
@@ -48,6 +52,22 @@ public class VodRectHolder extends BaseVodHolder {
         binding.getRoot().setOnLongClickListener(v -> listener.onLongClick(item));
         // 海报一律铺满卡片（centerCrop），不留黑边
         ImgUtil.load(item.getName(), item.getPic(), binding.image, true);
+        // 聚焦时卡片轻微放大，271124 的手感
+        if (plain) {
+            float scale = binding.getRoot().isFocused() ? FOCUS_SCALE : 1f;
+            binding.thumb.setScaleX(scale);
+            binding.thumb.setScaleY(scale);
+            binding.getRoot().setOnFocusChangeListener((v, hasFocus) -> binding.thumb.animate()
+                    .scaleX(hasFocus ? FOCUS_SCALE : 1f)
+                    .scaleY(hasFocus ? FOCUS_SCALE : 1f)
+                    .setDuration(hasFocus ? 180 : 140)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start());
+        } else {
+            binding.getRoot().setOnFocusChangeListener(null);
+            binding.thumb.setScaleX(1f);
+            binding.thumb.setScaleY(1f);
+        }
     }
 
     @Override
