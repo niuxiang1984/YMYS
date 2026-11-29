@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 顶部菜单文字：聚焦/选中纯白，常态 80% 白（压在剧照上仍可读） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/white" android:state_focused="true" />
+    <item android:color="@color/white" android:state_selected="true" />
+    <item android:color="#CCFFFFFF" />
+</selector>

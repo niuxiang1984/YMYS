@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.activity;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.KeyEvent;
+import android.view.ViewParent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -15,21 +16,27 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHomeV2Binding;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.model.SiteViewModel;
+import com.fongmi.android.tv.ui.adapter.NavMenuAdapter;
 import com.fongmi.android.tv.ui.adapter.TypeAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
@@ -39,12 +46,13 @@ import java.util.List;
  * <p>数据仍走聚合站点的 homeContent（与旧首页同源），hero 底图按当前焦点剧集额外拉一次 TMDB
  * images（<a href="HeroArtworkResolver">HeroArtworkResolver</a>，横版优先）。
  */
-public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClickListener, TypeAdapter.OnClickListener {
+public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClickListener, TypeAdapter.OnClickListener, NavMenuAdapter.OnClickListener, SiteListener {
 
     private ActivityHomeV2Binding mBinding;
     private SiteViewModel mViewModel;
     private ArrayObjectAdapter mAdapter;
     private TypeAdapter mTypeAdapter;
+    private NavMenuAdapter mNavMenu;
     private final HeroArtworkResolver mResolver = new HeroArtworkResolver();
     private String mHeroKey = "";
     private boolean mHomeLoaded;
@@ -60,8 +68,45 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.posterProgress.setVisibility(View.VISIBLE);
         mBinding.posterEmpty.setVisibility(View.GONE);
         setRecycler();
+        setNavMenu();
         setViewModel();
         loadConfig();
+    }
+
+    private void setNavMenu() {
+        mBinding.navRecycler.setAdapter(mNavMenu = new NavMenuAdapter(this));
+        List<NavMenuAdapter.NavItem> items = new ArrayList<>();
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_vod), R.string.home_vod));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_search), R.string.home_search));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_keep), R.string.home_keep));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_history_button), R.string.home_history_button));
+        if (LiveConfig.hasUrl()) items.add(new NavMenuAdapter.NavItem(getString(R.string.home_live), R.string.home_live));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_setting), R.string.home_setting));
+        items.add(new NavMenuAdapter.NavItem(getString(R.string.home_site), NavMenuAdapter.ACTION_SITE));
+        mNavMenu.addAll(items);
+    }
+
+    @Override
+    public void onNavClick(NavMenuAdapter.NavItem item) {
+        int action = item.getAction();
+        if (action == NavMenuAdapter.ACTION_SITE) SiteDialog.create().show(this);
+        else if (action == R.string.home_vod) focusFirstPoster();
+        else if (action == R.string.home_search) SearchActivity.start(this);
+        else if (action == R.string.home_keep) KeepActivity.start(this);
+        else if (action == R.string.home_history_button) HistoryActivity.start(this);
+        else if (action == R.string.home_live) LiveActivity.start(this);
+        else if (action == R.string.home_setting) SettingActivity.start(this);
+    }
+
+    @Override
+    public void setSite(Site item) {
+        if (item == null) return;
+        VodConfig.get().setHome(item);
+        mHomeLoaded = false;
+        mCategoryLoading = false;
+        mHeroKey = "";
+        mTypeAdapter.addAll(new ArrayList<>());
+        requestHome();
     }
 
     @Override
@@ -148,7 +193,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mAdapter.addAll(0, list);
         mBinding.recycler.setSelectedPosition(0);
         updateHero(list.get(0));
-        mBinding.recycler.requestFocus();
+        if (getCurrentFocus() == null) mBinding.recycler.requestFocus();
     }
 
     private void applyTypes(List<Class> types) {
@@ -168,6 +213,31 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (mAdapter.size() == 0) return;
         mBinding.recycler.setSelectedPosition(0);
         mBinding.recycler.requestFocus();
+    }
+
+    private boolean focusInside(View target) {
+        View view = getCurrentFocus();
+        while (view != null) {
+            if (view == target) return true;
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    private boolean focusNavMenu() {
+        mBinding.navRecycler.setSelectedPosition(0);
+        boolean focused = mBinding.navRecycler.requestFocus();
+        if (focused) return true;
+        View child = mBinding.navRecycler.getChildAt(0);
+        if (child != null && child.requestFocus()) return true;
+        mBinding.navRecycler.post(() -> {
+            mBinding.navRecycler.setSelectedPosition(0);
+            View c = mBinding.navRecycler.getChildAt(0);
+            if (c != null) c.requestFocus();
+            else mBinding.navRecycler.requestFocus();
+        });
+        return true;
     }
 
     private void updateHero(Vod vod) {
@@ -190,6 +260,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void showEmpty() {
+        mAdapter.clear();
         mBinding.posterProgress.setVisibility(View.GONE);
         mBinding.posterEmpty.setVisibility(View.VISIBLE);
     }
@@ -229,9 +300,20 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
-            SettingActivity.start(this);
-            return true;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_MENU) {
+                SettingActivity.start(this);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler)) {
+                boolean hasChips = mBinding.typeRecycler.getVisibility() == View.VISIBLE;
+                if (!hasChips || focusInside(mBinding.typeRecycler)) {
+                    boolean focused = focusNavMenu();
+                    android.util.Log.d("HomeV2", "UP->nav chips=" + hasChips + " ok=" + focused + " cur=" + getCurrentFocus());
+                    if (focused) return true;
+                }
+            }
         }
         return super.dispatchKeyEvent(event);
     }
