@@ -35,6 +35,45 @@ public class TmdbImageSelector {
         return urls(candidates, limit);
     }
 
+    /**
+     * 首页 V2 hero 背景，按"横版无字"优先：
+     * <ol>
+     *   <li>{@code images.backdrops} 中 {@code iso_639_1} 为空（TMDB 里即无文字版）</li>
+     *   <li>{@code images.stills} 中 {@code iso_639_1} 为空（横版剧照；剧集 detail 不返回时跳过）</li>
+     *   <li>根 {@code backdrop_path}</li>
+     *   <li>竖版无字海报兜底</li>
+     * </ol>
+     */
+    public static String heroBackdrop(JsonObject detail, String imageBase, String backdropBase) {
+        String backdrop = textless(detail, backdropBase, "backdrops", Orientation.LANDSCAPE);
+        if (!isEmpty(backdrop)) return backdrop;
+        String still = textless(detail, backdropBase, "stills", Orientation.LANDSCAPE);
+        if (!isEmpty(still)) return still;
+        String root = image(backdropBase, string(detail, "backdrop_path"));
+        if (!isEmpty(root)) return root;
+        String poster = textless(detail, imageBase, "posters", Orientation.PORTRAIT);
+        if (!isEmpty(poster)) return poster;
+        return heroPosterTier(poster(detail, imageBase, string(detail, "poster_path")));
+    }
+
+    private static String textless(JsonObject detail, String base, String key, Orientation orientation) {
+        List<Candidate> candidates = new ArrayList<>();
+        for (JsonElement element : array(detail, "images", key)) {
+            if (!element.isJsonObject()) continue;
+            JsonObject object = element.getAsJsonObject();
+            // iso_639_1 为 null/空 = TMDB 标记的无语言文字图；有值的都是带文字版，hero 不要。
+            if (!isEmpty(string(object, "iso_639_1"))) continue;
+            String url = image(base, string(object, "file_path"));
+            if (isEmpty(url)) continue;
+            int width = integer(object, "width");
+            int height = integer(object, "height");
+            if (orientation(width, height, Orientation.UNKNOWN) != orientation) continue;
+            candidates.add(new Candidate(url, orientation, pixels(width, height), number(object, "vote_average"), integer(object, "vote_count"), 0));
+        }
+        List<String> urls = urls(candidates, 1);
+        return urls.isEmpty() ? "" : urls.get(0);
+    }
+
     public static List<String> posters(JsonObject detail, String imageBase, int limit) {
         List<Candidate> candidates = new ArrayList<>();
         addImages(candidates, detail, "posters", imageBase, Orientation.PORTRAIT);
