@@ -170,7 +170,7 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
-                <androidx.leanback.widget.HorizontalGridView
+                <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/tmdbCandidate"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -179,9 +179,9 @@
                     android:paddingStart="2dip"
                     android:paddingTop="10dip"
                     android:paddingEnd="2dip"
-                    app:focusOutEnd="false"
-                    app:focusOutFront="true" />
+                     />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
+

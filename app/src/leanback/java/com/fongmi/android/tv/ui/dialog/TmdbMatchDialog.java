@@ -21,7 +21,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.FragmentActivity;
 
-import androidx.leanback.widget.HorizontalGridView;
+
 
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -82,7 +82,7 @@ public class TmdbMatchDialog {
     private TextView seasonBtn;
     private TextView resultCount;
     private TextView empty;
-    private HorizontalGridView candidate;
+    private RecyclerView candidate;
     private MatchAdapter matchAdapter;
     private KeyAdapter keyAdapter;
     private SuggestAdapter suggestAdapter;
@@ -162,8 +162,6 @@ public class TmdbMatchDialog {
         matchAdapter = new MatchAdapter();
         candidate.setLayoutManager(new LinearLayoutManager(candidate.getContext(), RecyclerView.HORIZONTAL, false));
         candidate.setAdapter(matchAdapter);
-        candidate.setHorizontalSpacing(dp(candidate.getContext(), 8));
-        candidate.setRowHeight(dp(candidate.getContext(), 200));
     }
 
     private void bindActions() {
@@ -531,3 +529,4 @@ public class TmdbMatchDialog {
         return new ArrayList<>(results);
     }
 }
+
