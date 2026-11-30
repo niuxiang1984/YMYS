@@ -114,28 +114,21 @@ public class TmdbImageSelector {
     }
 
     private static String pickLogo(JsonObject detail, String base, String lang) {
-        String best = "";
-        long bestPixels = -1;
-        double bestVote = -1;
         for (JsonElement element : array(detail, "images", "logos")) {
             if (!element.isJsonObject()) continue;
             JsonObject object = element.getAsJsonObject();
             String path = string(object, "file_path");
             if (isEmpty(path) || path.toLowerCase().endsWith(".svg")) continue;
             String iso = string(object, "iso_639_1");
-            if (lang == null ? !isEmpty(iso) : !lang.equalsIgnoreCase(iso)) continue;
-            long pixels = pixels(integer(object, "width"), integer(object, "height"));
-            double vote = number(object, "vote_average");
-            if (pixels < bestPixels || (pixels == bestPixels && vote <= bestVote)) continue;
-            // 261124 原件的 tmdb_image_base 就是 https://images.tmdb.org/t/p/w500，logo 直接拼在它后面：
-            // 取 w500 档位（不是 original），既和原件观感/体积一致，也不会解码出上千万像素的大图
+            if (lang == null ? !isEmpty(iso) : iso == null || !iso.toLowerCase().startsWith(lang)) continue;
+            // 照 261124（vg3#t(JsonObject)）：按 TMDB 返回顺序取第一个语言命中的位图，不比像素大小。
+            // 同一部剧常有「竖版书法」和「横排大字」两张 zh logo，261124 拿到的是返回顺序里靠前的竖版，
+            // 我们按像素最大挑就挑到了横排那张，所以 logo 又宽又不像。
             String url = tierUrl(image(base, path), "w500");
             if (isEmpty(url)) continue;
-            bestPixels = pixels;
-            bestVote = vote;
-            best = url;
+            return url;
         }
-        return best;
+        return "";
     }
 
     public static String cardImage(TmdbItem item, boolean landscape) {
