@@ -150,21 +150,58 @@ public final class HeroArtworkResolver {
             List<TmdbItem> items = service.search(keyword, config);
             if (items.isEmpty()) return HeroInfo.EMPTY;
             TmdbItem item = items.get(0);
-            JsonObject detail = service.detail(item, config, false);
-            String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1920");
-            String logo = TmdbImageSelector.logo(detail, config.getImageBase());
-            // 首页列表里的 pic 有时是空字符串（站点只给名字/id），右侧竖版小卡片就靠这张 TMDB 海报
-            String poster = TmdbImageSelector.tierUrl(TmdbImageSelector.poster(detail, config.getImageBase(), ""), "w342");
-            String overview = string(detail, "overview");
-            String date = string(detail, "release_date", "first_air_date", "air_date");
-            String genre = firstGenre(detail);
-            String mediaType = item.getMediaType();
-            double vote = number(detail, "vote_average");
-            int episodes = integer(detail, "number_of_episodes");
-            return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes);
+            return fromDetail(item, service.detail(item, config, false), config);
         } catch (Throwable e) {
             return HeroInfo.EMPTY;
         }
+    }
+
+    /** 用户在首页手动匹配（方向下键 → TMDB 弹窗）选定后，直接用这条 item 重取 hero 图与简介。 */
+    public void resolve(TmdbItem item, String cacheKey, Callback callback) {
+        if (item == null) {
+            callback.onInfo(HeroInfo.EMPTY);
+            return;
+        }
+        String key = stripSeason(TextUtils.isEmpty(cacheKey) ? item.getTitle() : cacheKey);
+        HeroInfo hit;
+        synchronized (cache) {
+            hit = cache.get(key);
+        }
+        if (hit != null) {
+            callback.onInfo(hit);
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            HeroInfo info = load(item);
+            synchronized (cache) {
+                cache.put(key, info);
+            }
+            main.post(() -> callback.onInfo(info));
+        });
+    }
+
+    private HeroInfo load(TmdbItem item) {
+        try {
+            TmdbConfig config = TmdbConfig.objectFrom(Setting.getTmdbConfig());
+            if (config == null || !config.isReady()) return HeroInfo.EMPTY;
+            return fromDetail(item, service.detail(item, config, false), config);
+        } catch (Throwable e) {
+            return HeroInfo.EMPTY;
+        }
+    }
+
+    private HeroInfo fromDetail(TmdbItem item, JsonObject detail, TmdbConfig config) {
+        String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1920");
+        String logo = TmdbImageSelector.logo(detail, config.getImageBase());
+        // 首页列表里的 pic 有时是空字符串（站点只给名字/id），右侧竖版小卡片就靠这张 TMDB 海报
+        String poster = TmdbImageSelector.tierUrl(TmdbImageSelector.poster(detail, config.getImageBase(), ""), "w342");
+        String overview = string(detail, "overview");
+        String date = string(detail, "release_date", "first_air_date", "air_date");
+        String genre = firstGenre(detail);
+        String mediaType = item.getMediaType();
+        double vote = number(detail, "vote_average");
+        int episodes = integer(detail, "number_of_episodes");
+        return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes);
     }
 
     private String firstGenre(JsonObject detail) {

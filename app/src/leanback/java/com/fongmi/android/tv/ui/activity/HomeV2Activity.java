@@ -14,6 +14,7 @@ import android.view.Gravity;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -37,6 +38,7 @@ import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Style;
+import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHomeV2Binding;
 import com.fongmi.android.tv.impl.Callback;
@@ -47,6 +49,7 @@ import com.fongmi.android.tv.ui.adapter.TypeAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDrawerDialog;
+import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
@@ -95,6 +98,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private final List<Vod> mHomeList = new ArrayList<>();
     /** 261124 的 R0：切过的分类结果按 typeId 缓存，切回来直接显示，不再赌站点接口这次能不能返回。 */
     private final HashMap<String, List<Vod>> mTypeCache = new HashMap<>();
+    /** 卡片行下键手动匹配过的 TMDB 条目：按剧名记住，切走再切回仍用这条。 */
+    private final HashMap<String, TmdbItem> mManualMatches = new HashMap<>();
 
     @Override
     protected ViewBinding getBinding() {
@@ -511,10 +516,28 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mHeroKey = vod.getName() + "|" + vod.getId();
         String key = mHeroKey;
         int year = parseYear(vod.getYear());
+        TmdbItem manual = mManualMatches.get(vod.getName());
+        if (manual != null) {
+            mResolver.resolve(manual, vod.getName(), info -> {
+                if (isFinishing() || !key.equals(mHeroKey)) return;
+                applyHero(vod, info);
+            });
+            return;
+        }
         mResolver.resolve(vod.getName(), year, info -> {
             if (isFinishing() || !key.equals(mHeroKey)) return;
             applyHero(vod, info);
         });
+    }
+
+    /** logo 高度按屏高 33% 走，和 261124 的观感一致；各设备分辨率不同也不用改 dp。 */
+    private void applyHeroLogoHeight() {
+        int height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.33f);
+        ViewGroup.LayoutParams params = mBinding.heroLogoImg.getLayoutParams();
+        if (params.height == height) return;
+        params.height = height;
+        params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        mBinding.heroLogoImg.setLayoutParams(params);
     }
 
     /** TMDB 信息到手后补齐：logo 剧名、三行简介、双评分，无横版图时右侧放竖海报。 */
@@ -534,6 +557,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             showHeroName(vod);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
+            applyHeroLogoHeight();
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
             // logo 走 261124 的 w500 档位；这里强制按原图分辨率下载缓存。
             // 不 override 的话，Glide 会按「当时 ImageView 的测量尺寸」降采样并把这个小图记进缓存，
@@ -698,6 +722,30 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         moveTaskToBack(true);
     }
 
+    /**
+     * 261124 dispatchKeyEvent 的 DOWN 分支：卡片行有焦点时按方向下键，弹出 TMDB 手动匹配弹窗，
+     * 选中候选后就用它重取 hero（剧照 / logo / 简介 / 评分），并记住这条剧名的选择。
+     */
+    private boolean openTmdbMatch() {
+        int position = mBinding.recycler.getSelectedPosition();
+        if (position < 0 || position >= mAdapter.size()) return false;
+        Object object = mAdapter.get(position);
+        if (!(object instanceof Vod)) return false;
+        Vod vod = (Vod) object;
+        if (vod.isFolder() || vod.isAction()) return false;
+        TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
+            if (v == null || tmdb == null) return;
+            mManualMatches.put(v.getName(), tmdb);
+            mHeroKey = v.getName() + "|" + v.getId();
+            String key = mHeroKey;
+            mResolver.resolve(tmdb, v.getName(), info -> {
+                if (isFinishing() || !key.equals(mHeroKey)) return;
+                applyHero(v, info);
+            });
+        }).show(this);
+        return true;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -706,6 +754,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 SettingActivity.start(this);
                 return true;
             }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.recycler) && openTmdbMatch()) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler) && !focusInside(mBinding.homeBtn)) {
                 boolean hasChips = mBinding.typeRecycler.getVisibility() == View.VISIBLE;
                 // 261124：从分类行上移优先落到左侧小房子，而不是第一个菜单项

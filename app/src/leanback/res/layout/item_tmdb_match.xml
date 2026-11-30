@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="110dip"
+    android:layout_height="wrap_content"
+    android:background="@null"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:defaultFocusHighlightEnabled="false"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="4dip"
+    android:stateListAnimator="@null">
+
+    <FrameLayout
+        android:id="@+id/tmdbItemImageWrapper"
+        android:layout_width="102dip"
+        android:layout_height="153dip"
+        android:background="@drawable/selector_tmdb_card"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:duplicateParentState="true">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/tmdbItemImage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/black_20"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+
+        <TextView
+            android:id="@+id/tmdbItemType"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start|top"
+            android:layout_margin="6dip"
+            android:background="@drawable/shape_poster_label"
+            android:gravity="center"
+            android:minWidth="26dip"
+            android:paddingStart="5dip"
+            android:paddingEnd="5dip"
+            android:textColor="@color/white"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tmdbItemYear"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|top"
+            android:layout_margin="6dip"
+            android:background="@drawable/shape_year_label"
+            android:gravity="center"
+            android:paddingStart="5dip"
+            android:paddingEnd="5dip"
+            android:textColor="#d9ffffff"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tmdbItemTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dip"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textColor="@color/white"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tmdbItemMeta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textColor="#66ffffff"
+        android:textSize="10sp" />
+</LinearLayout>

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/shape_tmdb_dialog_bg"
+    android:orientation="vertical"
+    android:padding="18dip">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dip"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tmdbBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="24dip"
+            android:background="@drawable/shape_tmdb_badge"
+            android:gravity="center"
+            android:paddingStart="10dip"
+            android:paddingEnd="10dip"
+            android:text="TMDB 手动匹配"
+            android:textColor="@color/white"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/tmdbSuggestion"
+            android:layout_width="0dip"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dip"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:nextFocusDown="@id/tmdbKeyword"
+            android:overScrollMode="never" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="217dip"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.fongmi.android.tv.ui.custom.CustomEditText
+                    android:id="@+id/tmdbKeyword"
+                    android:layout_width="0dip"
+                    android:layout_height="32dip"
+                    android:layout_weight="1"
+                    android:background="@drawable/selector_tmdb_input"
+                    android:gravity="start|center"
+                    android:hint="搜索"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="text"
+                    android:nextFocusDown="@id/tmdbKeyboard"
+                    android:nextFocusRight="@id/tmdbSeason"
+                    android:paddingStart="12dip"
+                    android:paddingEnd="12dip"
+                    android:singleLine="true"
+                    android:textColor="@color/white"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/tmdbSeason"
+                    android:layout_width="32dip"
+                    android:layout_height="32dip"
+                    android:layout_marginStart="6dip"
+                    android:background="@drawable/shape_tmdb_season"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:nextFocusLeft="@id/tmdbKeyword"
+                    android:nextFocusRight="@id/tmdbSearch"
+                    android:textColor="@color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/tmdbSearch"
+                    android:layout_width="32dip"
+                    android:layout_height="32dip"
+                    android:layout_marginStart="6dip"
+                    android:background="@drawable/selector_tmdb_search"
+                    android:contentDescription="搜索"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:nextFocusLeft="@id/tmdbSeason"
+                    android:padding="4dip"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_keyboard_search" />
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/tmdbKeyboard"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="10dip"
+                android:nextFocusDown="@id/tmdbCandidate"
+                android:overScrollMode="never"
+                app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+                app:spanCount="6" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dip"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dip"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="3dip"
+                    android:layout_height="14dip"
+                    android:background="@drawable/shape_red_bar" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dip"
+                    android:text="候选结果"
+                    android:textColor="#99ffffff"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tmdbResultCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dip"
+                    android:textColor="#59ffffff"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="210dip"
+                android:nextFocusUp="@id/tmdbKeyboard">
+
+                <TextView
+                    android:id="@+id/tmdbEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:padding="16dip"
+                    android:text="未找到匹配结果，可修改关键词重试"
+                    android:textColor="#59ffffff"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <androidx.leanback.widget.HorizontalGridView
+                    android:id="@+id/tmdbCandidate"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:nextFocusUp="@id/tmdbKeyboard"
+                    android:paddingStart="2dip"
+                    android:paddingTop="10dip"
+                    android:paddingEnd="2dip"
+                    app:focusOutEnd="false"
+                    app:focusOutFront="true" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
