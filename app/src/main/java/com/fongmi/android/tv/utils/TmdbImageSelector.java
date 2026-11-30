@@ -36,17 +36,25 @@ public class TmdbImageSelector {
     }
 
     /**
-     * 首页 V2 hero 背景。国产剧的 backdrops 基本都带语言标记（图里带字），不做无字筛选：
-     * 直接优先横版海报（backdrops 里像素/投票最优），再退横版剧照，最后竖版海报。
+     * 首页 V2 hero 背景，照 261124 的两层顺序（{@code vg3#p()} + {@code vg3#r()}）：
+     * <ol>
+     *   <li>详情主字段 {@code backdrop_path}；</li>
+     *   <li>为空时取 {@code images.backdrops} 里按返回顺序第一张有 {@code file_path} 的。</li>
+     * </ol>
+     * 不比像素/投票、不拿竖版海报凑、也不退剧照：261124 这两层都没有图时就干脆留空，
+     * 首页 hero 直接透出壁纸（这也是本工程既定行为）。尺寸由调用方统一提到 {@code w1920}。
      */
     public static String heroBackdrop(JsonObject detail, String imageBase, String backdropBase) {
-        List<String> backdrops = backdrops(detail, backdropBase, 1);
-        if (!backdrops.isEmpty() && !isEmpty(backdrops.get(0))) return backdrops.get(0);
-        String still = best(detail, backdropBase, "stills", Orientation.LANDSCAPE);
-        if (!isEmpty(still)) return still;
-        List<String> posters = posters(detail, imageBase, 1);
-        if (!posters.isEmpty() && !isEmpty(posters.get(0))) return posters.get(0);
-        return originalUrl(string(detail, "poster_path"));
+        String main = image(backdropBase, string(detail, "backdrop_path"));
+        if (!isEmpty(main)) return main;
+        for (JsonElement element : array(detail, "images", "backdrops")) {
+            if (!element.isJsonObject()) continue;
+            String path = string(element.getAsJsonObject(), "file_path");
+            if (isEmpty(path)) continue;
+            String url = image(backdropBase, path);
+            if (!isEmpty(url)) return url;
+        }
+        return "";
     }
 
     private static String best(JsonObject detail, String base, String key, Orientation orientation) {

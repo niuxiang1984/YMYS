@@ -126,6 +126,23 @@ public class TmdbService {
         return detail(item, config, true);
     }
 
+    /**
+     * 独立图片列表 {@code /{movie|tv}/{id}/images}：不带 language、不带 include_image_language。
+     *
+     * <p>261124 的 logo 链路（{@code vg3#m(String,String)} 调 {@code vg3#t}）在详情
+     * append 出来的 {@code images.logos} 为空时会补这一发。之所以必须走独立端点：详情
+     * {@code append_to_response=images} 会按请求语言做过滤，实测
+     * {@code /movie/1475375?language=zh-CN&append_to_response=images} 的 logos/backdrops
+     * 都是 0 条（该片只有 iso_639_1=id 的 logo），而 {@code /movie/1475375/images} 能拿到。
+     */
+    public JsonObject images(@NonNull TmdbItem item, @NonNull TmdbConfig config) throws Exception {
+        ensureReady(config);
+        String url = apiBuilder(config.getApiBase() + "/" + item.getMediaType() + "/" + item.getTmdbId() + "/images", config)
+                .build()
+                .toString();
+        return requestJson(url, config, "images", imagesCacheKey(item, config), DETAIL_CACHE_TTL, "TMDB 图片列表返回为空", "TMDB 图片列表失败: HTTP ");
+    }
+
     public JsonObject detail(@NonNull TmdbItem item, @NonNull TmdbConfig config, boolean includeRelated) throws Exception {
         ensureReady(config);
         String url = detailUrl(item, config, includeRelated);
@@ -963,6 +980,11 @@ public class TmdbService {
     /** 消歧 lite 详情的缓存键：与完整详情、core 详情都不共用条目。 */
     String disambiguationCacheKey(@NonNull TmdbItem item, @NonNull TmdbConfig config) {
         return cacheKey("detail-lite", item.getMediaType(), item.getTmdbId(), cacheLanguage(config));
+    }
+
+    /** 独立图片列表的缓存键：与语言无关（端点本身不过滤），但要和详情分开命名空间，避免互相覆盖。 */
+    String imagesCacheKey(@NonNull TmdbItem item, @NonNull TmdbConfig config) {
+        return cacheKey("images", item.getMediaType(), item.getTmdbId(), "imgs=all");
     }
 
     String sourceDetailCacheKey(@NonNull TmdbItem item, int seasonNumber, @NonNull TmdbConfig config, @NonNull Set<String> missing) {

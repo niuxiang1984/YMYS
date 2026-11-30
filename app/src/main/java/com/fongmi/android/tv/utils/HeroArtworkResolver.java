@@ -205,6 +205,7 @@ public final class HeroArtworkResolver {
     private HeroInfo fromDetail(TmdbItem item, JsonObject detail, TmdbConfig config) {
         String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1920");
         String logo = TmdbImageSelector.logo(detail, config.getImageBase());
+        if (isEmpty(logo)) logo = logoFromImages(item, config);
         // 首页列表里的 pic 有时是空字符串（站点只给名字/id），右侧竖版小卡片就靠这张 TMDB 海报
         String poster = TmdbImageSelector.tierUrl(TmdbImageSelector.poster(detail, config.getImageBase(), ""), "w342");
         String overview = string(detail, "overview");
@@ -214,6 +215,24 @@ public final class HeroArtworkResolver {
         double vote = number(detail, "vote_average");
         int episodes = integer(detail, "number_of_episodes");
         return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes);
+    }
+
+    /**
+     * 照 261124 补一发独立图片列表：详情 {@code append_to_response=images} 会按请求语言过滤，
+     * 非中英片（只有 {@code iso_639_1=id/ko/ja} 的 logo）在 append 结果里是空的，拿不到剧名 logo。
+     * 这一发只在详情 logos 真的空的时候才打，而且 {@code /{type}/{id}/images} 不过滤语言。
+     */
+    private String logoFromImages(TmdbItem item, TmdbConfig config) {
+        try {
+            JsonObject images = service.images(item, config);
+            if (images == null) return "";
+            // 独立端点的响应是 {id, backdrops, logos, posters}，把它包成 logo() 认识的 images 节点
+            JsonObject wrapped = new JsonObject();
+            wrapped.add("images", images);
+            return TmdbImageSelector.logo(wrapped, config.getImageBase());
+        } catch (Throwable e) {
+            return "";
+        }
     }
 
     private String firstGenre(JsonObject detail) {
