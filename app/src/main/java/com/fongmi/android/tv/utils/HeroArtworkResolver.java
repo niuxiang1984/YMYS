@@ -167,7 +167,7 @@ public final class HeroArtworkResolver {
             callback.onInfo(HeroInfo.EMPTY);
             return;
         }
-        String key = stripSeason(TextUtils.isEmpty(cacheKey) ? item.getTitle() : cacheKey);
+        String key = manualKey(item, cacheKey);
         HeroInfo hit;
         synchronized (cache) {
             hit = cache.get(key);
@@ -183,6 +183,15 @@ public final class HeroArtworkResolver {
             }
             main.post(() -> callback.onInfo(info));
         });
+    }
+
+    /**
+     * 手动匹配的缓存 key 必须带上 tmdb id：同一个剧名之前按名字自动猜过 TMDB（缓存里可能
+     * 是错配或无剧照的空结果），拿剧名当 key 会直接命中旧值，选中候选后 hero 只闪一下不变图。
+     */
+    private static String manualKey(TmdbItem item, String cacheKey) {
+        String base = stripSeason(TextUtils.isEmpty(cacheKey) ? item.getTitle() : cacheKey);
+        return base + "#tmdb:" + item.getMediaType() + ":" + item.getTmdbId();
     }
 
     private HeroInfo load(TmdbItem item) {
@@ -204,10 +213,14 @@ public final class HeroArtworkResolver {
 
     private HeroInfo fromDetail(TmdbItem item, JsonObject detail, TmdbConfig config) {
         String backdrop = TmdbImageSelector.tierUrl(TmdbImageSelector.heroBackdrop(detail, config.getImageBase(), config.getBackdropBase()), "w1920");
+        // detail 里没有横版图（有些片子只有竖版）时，用候选卡自带的 backdrop 兜底，
+        // 免得手动匹配后 hero 退化成壁纸、只"闪一下"
+        if (isEmpty(backdrop)) backdrop = TmdbImageSelector.tierUrl(item.getBackdropUrl(), "w1920");
         String logo = TmdbImageSelector.logo(detail, config.getImageBase());
         if (isEmpty(logo)) logo = logoFromImages(item, config);
         // 首页列表里的 pic 有时是空字符串（站点只给名字/id），右侧竖版小卡片就靠这张 TMDB 海报
         String poster = TmdbImageSelector.tierUrl(TmdbImageSelector.poster(detail, config.getImageBase(), ""), "w342");
+        if (isEmpty(poster)) poster = TmdbImageSelector.posterTier(item.getPosterUrl());
         String overview = string(detail, "overview");
         String date = string(detail, "release_date", "first_air_date", "air_date");
         String genre = firstGenre(detail);

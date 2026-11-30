@@ -57,6 +57,7 @@ import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -844,6 +845,10 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             mManualMatches.put(v.getName(), tmdb);
             mHeroKey = v.getName() + "|" + v.getId();
             String key = mHeroKey;
+            // 点中候选后立刻把这张卡自带的横版剧照铺上，detail（logo/简介/评分）回来再整体刷新，
+            // 否则等接口那几百毫秒里 hero 只有旧图、看起来像"闪了一下"
+            String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
+            if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
             mResolver.resolve(tmdb, v.getName(), info -> {
                 if (isFinishing() || !key.equals(mHeroKey)) return;
                 applyHero(v, info);

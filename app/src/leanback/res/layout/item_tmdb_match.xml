@@ -21,7 +21,8 @@
         android:background="@null"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:duplicateParentState="true">
+        android:duplicateParentState="true"
+        android:foreground="@drawable/selector_vod">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/tmdbItemImage"

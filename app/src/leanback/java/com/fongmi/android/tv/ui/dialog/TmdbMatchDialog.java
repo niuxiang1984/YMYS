@@ -115,6 +115,8 @@ public class TmdbMatchDialog {
     private SuggestAdapter suggestAdapter;
     private int season = 1;
     private boolean loading;
+    /** 打开弹窗后的第一次搜索结果自动聚焦候选第一张（之后输入/翻季数不再抢焦点）。 */
+    private boolean focusFirstResult = true;
     private int searchSeq;
     private int suggestSeq;
     private Runnable suggestTask;
@@ -363,12 +365,20 @@ public class TmdbMatchDialog {
         resultCount.setText(String.format(Locale.US, "%d 个条目", items.size()));
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         candidate.setVisibility(items.isEmpty() ? View.INVISIBLE : View.VISIBLE);
-        if (!items.isEmpty()) {
-            candidate.post(() -> {
+        if (items.isEmpty()) return;
+        // 261124：弹窗打开即搜，首个结果回来焦点直接落到候选第一张（红框聚焦），
+        // 之后的输入/翻季数搜索不再抢焦点，免得打字被打断
+        candidate.post(() -> {
+            if (dialog == null || !dialog.isShowing() || candidate.getChildCount() == 0) return;
+            if (focusFirstResult) {
+                focusFirstResult = false;
+                candidate.setSelectedPosition(0);
+                candidate.requestFocus();
+            } else {
                 int position = candidate.getSelectedPosition();
-                candidate.setSelectedPosition(items.size() > position ? position : 0);
-            });
-        }
+                if (position < 0 || position >= items.size()) candidate.setSelectedPosition(0);
+            }
+        });
     }
 
     private void setLoading(boolean value) {
