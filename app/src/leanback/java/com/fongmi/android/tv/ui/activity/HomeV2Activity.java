@@ -24,6 +24,7 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -53,6 +54,7 @@ import com.fongmi.android.tv.ui.dialog.SiteDrawerDialog;
 import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
+import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -72,6 +74,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private static final long HOME_LONG_PRESS = 450;
     /** 选中卡片放大倍数（用户要求比 1.06 更明显）。 */
     private static final float CARD_SCALE = 1.09f;
+    /** 分类列表分页：一页 20 条，滚到末尾再拉下一页。 */
+    private static final int PAGE_SIZE = 20;
     private static final long HOME_DOUBLE_CLICK = 300;
     private static final long HOME_SINGLE_DELAY = 420;
     /** 剧照超过这个时间还没铺上来，就先摆出壁纸 + 竖海报小卡片。 */
@@ -91,6 +95,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private String mHeroKey = "";
     private boolean mHomeLoaded;
     private boolean mCategoryLoading;
+    private int mPage = 1;
+    private int mPageCount;
+    private boolean mAppending;
     private String mCurrentTypeId = "home";
     private String mPendingTypeId;
     private Runnable mCategoryTask;
@@ -267,32 +274,54 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         return true;
     }
 
-    /** 选中卡片放大：pivot 打在底边中点，卡片向上/左右长，图下的名称不会被裁。 */
-    private void scaleCards(RecyclerView parent, RecyclerView.ViewHolder selected) {
-        for (int i = 0; i < parent.getChildCount(); i++) {
-            View view = parent.getChildAt(i);
-            if (view == null) continue;
-            animateCard(view, selected != null && view == selected.itemView);
+    /**
+     * 放大的唯一依据是「焦点在不在卡片上」：焦点一旦移到分类行/菜单行，卡片立刻缩回原尺寸；
+     * 焦点回到卡片行时再放大。用全局焦点回调而不是 selected 回调，因为移走焦点不会改 selected。
+     */
+    private void syncCardScale(View focused) {
+        View card = focused;
+        while (card != null && card.getParent() != mBinding.recycler) {
+            ViewParent parent = card.getParent();
+            card = parent instanceof View ? (View) parent : null;
+        }
+        for (int i = 0; i < mBinding.recycler.getChildCount(); i++) {
+            View child = mBinding.recycler.getChildAt(i);
+            if (child != null) animateCard(child, child == card);
         }
     }
 
-    /** 首屏卡片还没量出宽高时 selected 回调里 child 常是 null，这里补一次。 */
+    /** 首屏卡片是刚量出来的，焦点事件可能已经错过，这里补一次。 */
     private void refreshCardScale() {
-        mBinding.recycler.post(() -> scaleCards(mBinding.recycler,
-                mBinding.recycler.findViewHolderForAdapterPosition(mBinding.recycler.getSelectedPosition())));
+        mBinding.recycler.post(() -> syncCardScale(mBinding.recycler.findFocus()));
     }
 
     private void animateCard(View view, boolean selected) {
+        float target = selected ? CARD_SCALE : 1f;
+        if (view.getScaleX() == target && view.getScaleY() == target) return;
         if (view.getWidth() > 0 && view.getHeight() > 0) {
             view.setPivotX(view.getWidth() / 2f);
             view.setPivotY(view.getHeight() / 2f);
         }
         view.animate().cancel();
         view.animate()
-                .scaleX(selected ? CARD_SCALE : 1f)
-                .scaleY(selected ? CARD_SCALE : 1f)
+                .scaleX(target)
+                .scaleY(target)
                 .setDuration(selected ? 180 : 140)
                 .start();
+    }
+
+    /** 卡片行滚到末尾就接着拉下一页：一页 20 条，滚到底自动续，可一直往后翻。 */
+    private void checkLoadMore() {
+        if (mAppending || mCategoryLoading) return;
+        if (TextUtils.isEmpty(mCurrentTypeId) || "home".equals(mCurrentTypeId)) return;
+        if (mPageCount > 0 && mPage >= mPageCount) return;
+        RecyclerView.LayoutManager manager = mBinding.recycler.getLayoutManager();
+        if (!(manager instanceof LinearLayoutManager)) return;
+        int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
+        if (last < 0 || last < mAdapter.size() - 4) return;
+        mAppending = true;
+        mPage++;
+        mViewModel.categoryContent(homeKey(), mCurrentTypeId, String.valueOf(mPage), false, new HashMap<>());
     }
 
     private void setRecycler() {
@@ -302,13 +331,19 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mAdapter = new ArrayObjectAdapter(new VodPresenter(this, style, new int[]{cardWidth, imageHeight}, true));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter));
         mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(10));
+        mBinding.recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
+                checkLoadMore();
+            }
+        });
+        mBinding.getRoot().post(() -> getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> syncCardScale(newFocus)));
         mBinding.recycler.setOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
                 if (position < 0 || position >= mAdapter.size()) return;
                 Object object = mAdapter.get(position);
                 if (object instanceof Vod) updateHero((Vod) object);
-                scaleCards(parent, child);
             }
         });
         mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
@@ -356,6 +391,20 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void onResult(Result result) {
         if (isFinishing()) return;
         List<Vod> list = result.getList();
+        if (mAppending) {
+            mAppending = false;
+            mPageCount = result.getPageCount();
+            if (list.isEmpty()) {
+                // 站点没有下一页了：记住这个页码，别再重复请求
+                mPageCount = mPage - 1;
+                return;
+            }
+            if (mPageCount <= 0 && list.size() < PAGE_SIZE) mPageCount = mPage;
+            mAdapter.addAll(mAdapter.size(), list);
+            List<Vod> appended = mTypeCache.get(mCurrentTypeId);
+            if (appended != null) appended.addAll(list);
+            return;
+        }
         boolean fromHome = !mCategoryLoading;
         if (list.isEmpty()) {
             if (!mHomeLoaded && !result.getTypes().isEmpty()) {
@@ -392,6 +441,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mCategoryRetry = 0;
         if (fromHome) {
             mCurrentTypeId = "home";
+            mPage = 1;
+            mPageCount = 1;
             mHomeList.clear();
             mHomeList.addAll(list);
             mTypeCache.clear();
@@ -401,6 +452,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             }
         } else if (!TextUtils.isEmpty(mPendingTypeId)) {
             mCurrentTypeId = mPendingTypeId;
+            mPage = 1;
+            mPageCount = result.getPageCount();
+            if (mPageCount <= 0 && list.size() < PAGE_SIZE) mPageCount = 1;
             if (mTypeCache.size() > 30) mTypeCache.clear();
             mTypeCache.put(mPendingTypeId, new ArrayList<>(list));
             mPendingClass = null;
@@ -546,6 +600,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.heroDescText.setText(desc);
         mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
         hidePosterCard();
+        // TMDB 结果回来之前先按站点海报排一次右上小卡片：没有剧照 / TMDB 没命中时它就留在那儿，
+        // 有剧照的话 applyHero 里剧照一铺上就会把它收掉（和 261124 的时序一样）
+        schedulePosterCard(vod, "", "");
         mHeroKey = vod.getName() + "|" + vod.getId();
         String key = mHeroKey;
         int year = parseYear(vod.getYear());
@@ -566,11 +623,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     /** logo 高度按屏高 33% 走，和 261124 的观感一致；各设备分辨率不同也不用改 dp。 */
     private void applyHeroLogoHeight() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int height = Math.round(dm.heightPixels * 0.26f);
+        int height = Math.round(dm.heightPixels * 0.22f);
         // 宽度上限：261124 原件 heroLogoImg 的 maxWidth=720dp，再叠一层屏宽 45% 兜底，
         // 免得在 density 偏高的屏上 720dp 又变成半屏以上的横条。横版 logo 超宽时
         // ImageView 会按 fitStart 等比缩进去，所以观感和 261124 一致。
-        int maxWidth = Math.min(ResUtil.dp2px(640), Math.round(dm.widthPixels * 0.38f));
+        int maxWidth = Math.min(ResUtil.dp2px(540), Math.round(dm.widthPixels * 0.32f));
         ViewGroup.LayoutParams params = mBinding.heroLogoImg.getLayoutParams();
         mBinding.heroLogoImg.setMaxWidth(maxWidth);
         if (params.height == height && params.width == ViewGroup.LayoutParams.WRAP_CONTENT) return;
@@ -589,6 +646,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             mBinding.heroBg.loadArtwork(info.backdrop, this::hidePosterCard, () -> showPosterCard(vod, info.poster));
             schedulePosterCard(vod, info.poster, info.backdrop);
         } else {
+            // 没有横版剧照：壁纸 + 右上竖海报常驻，updateHero 里排的 260ms 任务先撤掉
+            if (mPosterCardTask != null) {
+                mHandler.removeCallbacks(mPosterCardTask);
+                mPosterCardTask = null;
+            }
             mBinding.heroBg.loadArtwork("");
             showPosterCard(vod, info.poster);
         }
@@ -670,7 +732,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.posterCard.setLayoutParams(lp);
         mBinding.posterCard.setVisibility(View.VISIBLE);
         mBinding.posterCard.bringToFront();
-        Glide.with(this).load(pic).into(mBinding.posterCardImg);
+        // 站点海报常带 "@Referer=...@User-Agent=..." 后缀，必须走 ImgUtil 里的 getUrl 解析，
+        // 直接交给 Glide 会当成非法 URL 加载失败，卡片就只剩一层很淡的黑底
+        ImgUtil.load(vod.getName(), pic, mBinding.posterCardImg, true);
     }
 
     /** 第一行：上映日期 · 更新集数 · 类型 · TMDB 分 · 豆瓣分（评分带图标）。 */
@@ -803,9 +867,19 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             }
             if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode)) return true;
         }
-        return super.dispatchKeyEvent(event);
+        boolean handled = super.dispatchKeyEvent(event);
+        // 按键驱动焦点变化后校正卡片大小：焦点在卡片上才放大，移到分类/菜单/小房子立刻缩回
+        if (event.getAction() == KeyEvent.ACTION_UP) mBinding.recycler.post(() -> syncCardScale(getCurrentFocus()));
+        return handled;
     }
 }
+
+
+
+
+
+
+
 
 
 
