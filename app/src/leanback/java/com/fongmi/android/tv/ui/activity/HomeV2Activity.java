@@ -535,9 +535,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
-            // logo 已按 261124 的路径取 w500 档位（≤500px，最长边），不再有上万像素原图，
-            // 直接交给 ImageView 按 72dp 高 + adjustViewBounds 缩放即可（不再 override，避免裁切变形）
+            // logo 走 261124 的 w500 档位；这里强制按原图分辨率下载缓存。
+            // 不 override 的话，Glide 会按「当时 ImageView 的测量尺寸」降采样并把这个小图记进缓存，
+            // 切走再切回就命中那张小图 —— 就是"切回来变模糊"。SIZE_ORIGINAL 的缓存 key 固定，每次都是同一张高清图。
             Glide.with(this).load(info.logo).dontAnimate()
+                    .override(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
                     .listener(new RequestListener<Drawable>() {
                         @Override
                         public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
