@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 adapter_type：站点 chip，13sp / 26dp / selector_item_round（focused 红渐变+描边，selected 深底红描边） -->
 <com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/chip"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_height="26dp"
     android:background="@drawable/selector_source_chip"
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:gravity="center"
-    android:minHeight="26dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp"
+    android:includeFontPadding="false"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
     android:singleLine="true"
     android:textColor="@color/white"
-    android:textSize="12sp" />
+    android:textSize="13sp" />

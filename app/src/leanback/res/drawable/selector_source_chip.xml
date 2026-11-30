@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 selector_item_round：focused 红渐变 / selected 红描边深底 / 默认黑20 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_selected="true" android:drawable="@drawable/shape_source_chip_focused" />
-    <item android:state_focused="true" android:drawable="@drawable/shape_source_chip_focused" />
+    <item android:drawable="@drawable/shape_source_chip_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/shape_source_chip_activated" android:state_selected="true" />
     <item android:drawable="@drawable/shape_source_chip" />
 </selector>

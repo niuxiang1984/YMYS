@@ -1,26 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 5.5.6-9 adapter_vod_rect_search：纯海报 120×180 + 左上角备注 + 图下名称，无站点/年份角标 -->
+<!-- 261124 adapter_vod_rect_search：120x180 海报 + 左上 remarkTag + 图下 name（maxWidth 120，wrap 居中） -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:background="@null"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:defaultFocusHighlightEnabled="false"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+    android:outlineProvider="none"
+    android:paddingBottom="0dp"
+    android:stateListAnimator="@null">
 
     <FrameLayout
         android:id="@+id/thumb"
-        android:layout_width="120dp"
-        android:layout_height="152dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:clipChildren="false"
+        android:clipToPadding="false"
         android:duplicateParentState="true"
         android:foreground="@drawable/selector_vod">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/image"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="120dp"
+            android:layout_height="180dp"
             android:background="@color/black_20"
             android:scaleType="centerCrop"
             app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
@@ -29,11 +35,13 @@
             android:id="@+id/remark"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="start|top"
+            android:layout_gravity="start|center|top"
             android:layout_margin="4dp"
             android:ellipsize="marquee"
             android:marqueeRepeatLimit="marquee_forever"
             android:shadowColor="@color/black"
+            android:shadowDx="0"
+            android:shadowDy="0"
             android:shadowRadius="6"
             android:singleLine="true"
             android:textColor="@color/white"
@@ -45,12 +53,15 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
-        android:layout_width="120dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_below="@id/thumb"
-        android:layout_marginTop="6dp"
-        android:ellipsize="end"
+        android:layout_alignStart="@id/thumb"
+        android:layout_alignEnd="@id/thumb"
+        android:layout_marginTop="8dp"
+        android:ellipsize="marquee"
         android:gravity="center"
+        android:maxWidth="120dp"
         android:singleLine="true"
         android:textColor="#ccffffff"
         android:textSize="13sp" />

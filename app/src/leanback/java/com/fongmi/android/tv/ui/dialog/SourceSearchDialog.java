@@ -115,13 +115,11 @@ public class SourceSearchDialog {
             window.setWindowAnimations(0);
             window.setGravity(Gravity.CENTER);
             DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            // 261124 f63 的真实算法：宽 = 屏宽 0.82；高 = min(360dp, 屏高dp * 0.65)，再换算成 px
             int width = Math.round(metrics.widthPixels * 0.82f);
-            // 5569 实测窗口高约 0.74 屏、整体略偏下（顶部留 180px 左右）
-            int height = Math.round(metrics.heightPixels * 0.74f);
+            int heightDp = Math.min(360, Math.round(metrics.heightPixels / metrics.density * 0.65f));
+            int height = ResUtil.dp2px(heightDp);
             window.setLayout(width, height);
-            WindowManager.LayoutParams params = window.getAttributes();
-            params.y = ResUtil.dp2px(32);
-            window.setAttributes(params);
         }
         badge = dialog.findViewById(R.id.sourceBadge);
         keywordView = dialog.findViewById(R.id.sourceKeyword);
@@ -137,14 +135,25 @@ public class SourceSearchDialog {
         badge.setText(R.string.source_search_badge);
         keywordView.setVisibility(View.GONE);
 
-        recycler.setNumRows(2);
-        recycler.setRowHeight(ResUtil.dp2px(186));
-        recycler.setHorizontalSpacing(ResUtil.dp2px(12));
-        recycler.setVerticalSpacing(ResUtil.dp2px(12));
+        // 261124 f63.b0()：结果区只有 1 行（不设 setNumRows，默认 1 行），行高 WRAP_CONTENT、
+        // 间距 16dp、无 item 动画、focus 定位 0，横向滚动
+        recycler.setNumRows(1);
+        recycler.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        recycler.setHorizontalSpacing(ResUtil.dp2px(16));
+        recycler.setFocusScrollStrategy(HorizontalGridView.FOCUS_SCROLL_ALIGNED);
+        recycler.setItemAnimator(null);
+        recycler.setAnimateChildLayout(false);
+        recycler.setClipChildren(false);
+        recycler.setClipToPadding(false);
         recycler.setAdapter(new ItemBridgeAdapter(resultAdapter));
 
-        siteRecycler.setHorizontalSpacing(ResUtil.dp2px(10));
+        // 站点 chips 行：间距 12dp、行高 WRAP_CONTENT、无动画
+        siteRecycler.setHorizontalSpacing(ResUtil.dp2px(12));
         siteRecycler.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        siteRecycler.setItemAnimator(null);
+        siteRecycler.setAnimateChildLayout(false);
+        siteRecycler.setClipChildren(false);
+        siteRecycler.setClipToPadding(false);
         siteRecycler.setAdapter(new ItemBridgeAdapter(siteAdapter));
 
         homeBtn.setOnClickListener(v -> {
@@ -284,6 +293,27 @@ public class SourceSearchDialog {
         updateEmpty();
     }
 
+    /** 261124 q01.O(rect) + q01.v()：7 列，宽 =（屏宽 - 48dp - 6*16dp）/ 7。 */
+    private int cardWidth() {
+        DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        int columns = 7;
+        int reserve = ResUtil.dp2px(48) + ResUtil.dp2px((columns - 1) * 16);
+        return Math.max(ResUtil.dp2px(80), (metrics.widthPixels - reserve) / columns);
+    }
+
+    /** 261124 pr3.L0(view, scale, focused, animate)：以中心为轴缩放，150ms。 */
+    private static void scale(View v, float s, boolean animate) {
+        v.setPivotX(v.getWidth() / 2f);
+        v.setPivotY(v.getHeight() / 2f);
+        if (!animate) {
+            v.animate().cancel();
+            v.setScaleX(s);
+            v.setScaleY(s);
+            return;
+        }
+        v.animate().scaleX(s).scaleY(s).setDuration(150).start();
+    }
+
     private class ResultPresenter extends Presenter {
 
         @NonNull
@@ -303,8 +333,20 @@ public class SourceSearchDialog {
             String remarks = vod.getRemarks();
             binding.remark.setText(remarks);
             binding.remark.setVisibility(TextUtils.isEmpty(remarks) ? View.GONE : View.VISIBLE);
+            // 261124 q01.O(Style.rect())：宽 =（屏宽 - 48dp - (列数-1)*16dp）/ 列数，高 = 宽*1.5
+            // 1920 屏、7 列 → 233×349px（与参考截图逐像素一致），名字最大宽度同卡宽
+            int cardW = cardWidth();
+            int cardH = (int) (cardW * 1.5f);
+            ViewGroup.LayoutParams imageParams = binding.image.getLayoutParams();
+            if (imageParams.width != cardW || imageParams.height != cardH) {
+                imageParams.width = cardW;
+                imageParams.height = cardH;
+                binding.image.setLayoutParams(imageParams);
+            }
+            if (binding.name.getMaxWidth() != cardW) binding.name.setMaxWidth(cardW);
             ImgUtil.load(vod.getName(), vod.getPic(), binding.image, true);
-            // 关键：不 dismiss，进详情返回后弹窗和焦点都保留（5569 f63.j(Vod) 的做法）
+            // 5569 参考图里对焦卡与邻卡等宽、图下名称同基线，所以结果卡不做 1.08 放大
+            // 关键：不 dismiss，进详情返回后弹窗和焦点都保留（261124 f63.j(Vod) 的做法）
             binding.getRoot().setOnClickListener(v -> {
                 if (listener != null) listener.onItemClick(vod);
             });
@@ -330,7 +372,12 @@ public class SourceSearchDialog {
             Site site = (Site) object;
             TextView chip = (TextView) holder.view;
             chip.setText(site.getName());
-            chip.setSelected(TextUtils.equals(site.getKey(), siteFilter));
+            boolean selected = TextUtils.equals(site.getKey(), siteFilter);
+            chip.setSelected(selected);
+            // 261124 f33：chip 放大到 1.08（5569 实测：对焦的 chip 从 52 长到 56，被选中的也一样）
+            boolean big = selected;
+            scale(chip, big ? 1.08f : 1f, false);
+            chip.setOnFocusChangeListener((v, hasFocus) -> scale(v, hasFocus || v.isSelected() ? 1.08f : 1f, true));
             chip.setOnClickListener(v -> {
                 siteFilter = site.getKey();
                 rebuildSites();

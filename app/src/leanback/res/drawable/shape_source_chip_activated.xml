@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 shape_item_round_activated：2dp 红描边 + 深底（当前过滤中的站点） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <stroke
+                android:width="2dp"
+                android:color="#66e50914" />
+        </shape>
+    </item>
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="@color/black_40" />
+            <padding
+                android:bottom="1dp"
+                android:left="10dp"
+                android:right="10dp"
+                android:top="1dp" />
+        </shape>
+    </item>
+</layer-list>
