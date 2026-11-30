@@ -114,6 +114,17 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private final HashMap<String, List<Vod>> mTypeCache = new HashMap<>();
     /** 卡片行下键手动匹配过的 TMDB 条目：按剧名记住，切走再切回仍用这条。 */
     private final HashMap<String, TmdbItem> mManualMatches = new HashMap<>();
+    /**
+     * 搜索弹窗的进程内快照：从弹窗点结果进详情时，MuMu 的双屏 KeepAlive 会把首页 Activity 重建，
+     * Dialog 跟着没掉；这里把关键词/已有结果/进度/焦点位置存成静态，重建后原样恢复弹窗。
+     */
+    private static boolean sSourceVisible;
+    private static String sSourceKeyword = "";
+    private static final List<Vod> sSourceResults = new ArrayList<>();
+    private static int sSourceCurrent;
+    private static int sSourceTotal;
+    private static boolean sSourceFinished;
+    private static int sSourceSelected;
 
     @Override
     protected ViewBinding getBinding() {
@@ -128,6 +139,37 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         setNavMenu();
         setViewModel();
         loadConfig();
+        mBinding.getRoot().post(this::restoreSourceDialog);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从弹窗点结果进详情时首页被 MuMu 双屏重建，回来时把弹窗连同结果和焦点一起还回去
+        restoreSourceDialog();
+    }
+
+    /** Activity 被系统重建（从弹窗点结果进详情时 MuMu 会重建）后，把搜索弹窗连同结果和焦点一起还回去。 */
+    private void restoreSourceDialog() {
+        if (!sSourceVisible || TextUtils.isEmpty(sSourceKeyword)) return;
+        if (mSourceDialog != null) {
+            if (mSourceDialog.isShowing()) return;
+            mSourceDialog.dismiss();
+        }
+        List<Site> sites = new ArrayList<>();
+        for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
+        mSourceDialog = SourceSearchDialog.create(this).keyword(sSourceKeyword).sites(sites)
+                .listener(this::openSourceDetail).onBack(() -> sSourceVisible = false);
+        mSourceDialog.show();
+        mSourceDialog.addAll(sSourceResults);
+        mSourceDialog.setProgress(sSourceCurrent, sSourceTotal, sSourceFinished);
+        mSourceDialog.select(sSourceSelected);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (mSourceDialog != null && mSourceDialog.isShowing()) sSourceSelected = mSourceDialog.selected();
     }
 
     private void setNavMenu() {
@@ -368,12 +410,20 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void onSearchResult(Result result) {
-        if (mSourceDialog == null || result == null || !mSourceDialog.isShowing()) return;
+        if (result == null) return;
+        if (sSourceVisible) sSourceResults.addAll(result.getList());
+        if (mSourceDialog == null || !mSourceDialog.isShowing()) return;
         mSourceDialog.addAll(result.getList());
     }
 
     private void onSearchProgress(SearchProgress progress) {
-        if (mSourceDialog == null || progress == null || !mSourceDialog.isShowing()) return;
+        if (progress == null) return;
+        if (sSourceVisible) {
+            sSourceCurrent = progress.current();
+            sSourceTotal = progress.total();
+            sSourceFinished = progress.finished();
+        }
+        if (mSourceDialog == null || !mSourceDialog.isShowing()) return;
         mSourceDialog.setProgress(progress.current(), progress.total(), progress.finished());
     }
 
@@ -833,17 +883,31 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void openSourceSearch(Vod item) {
         if (isFinishing()) return;
         String keyword = item.getName();
-        if (mSourceDialog != null) mSourceDialog.dismiss();
-        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).listener(this::openSourceDetail);
-        mSourceDialog.show();
         List<Site> sites = new ArrayList<>();
         for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
+        if (mSourceDialog != null) mSourceDialog.dismiss();
+        // 重新开一次搜索：把上次的快照清掉
+        sSourceVisible = true;
+        sSourceKeyword = keyword;
+        sSourceResults.clear();
+        sSourceCurrent = 0;
+        sSourceTotal = 0;
+        sSourceFinished = false;
+        sSourceSelected = 0;
+        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).sites(sites)
+                .listener(this::openSourceDetail).onBack(() -> sSourceVisible = false);
+        mSourceDialog.show();
         if (sites.isEmpty()) return;
         mViewModel.searchContent(sites, keyword, true);
     }
 
     private void openSourceDetail(Vod item) {
         if (item == null || isFinishing()) return;
+        // 记住焦点停在哪张，先把弹窗收起（MuMu 会重建首页，留着也看不到），回来时按快照原样还回去
+        if (mSourceDialog != null) {
+            sSourceSelected = mSourceDialog.selected();
+            mSourceDialog.dismiss();
+        }
         // 结果是其它站点的条目，key/id 取它自己的，别用当前首页站点
         String key = TextUtils.isEmpty(item.getSiteKey()) ? homeKey() : item.getSiteKey();
         String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();

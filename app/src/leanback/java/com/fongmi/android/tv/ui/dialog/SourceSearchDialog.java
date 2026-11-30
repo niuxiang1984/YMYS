@@ -7,64 +7,75 @@ import android.graphics.drawable.ColorDrawable;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ItemBridgeAdapter;
+import androidx.leanback.widget.Presenter;
 
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.bean.Style;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.databinding.ItemSourceSearchBinding;
 import com.fongmi.android.tv.ui.custom.TypingDotsView;
-import com.fongmi.android.tv.ui.presenter.VodPresenter;
+import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 5.5.6-9 首页长按卡片的「换源 / 搜索结果」弹窗（f63 + dialog_source 一比一移植）。
+ * 5.5.6-9 首页长按卡片的「搜索」弹窗（f63 + dialog_source 一比一移植）。
  *
- * <p>屏宽 82%、居中、不压暗背景、无窗口动画；顶部「换源」红标 + 关键词，下面「搜索结果」
- * 红条 + 结果卡片网格（120×180，聚焦红框）。点结果只回调宿主去开详情，<b>自己不 dismiss</b>，
- * 所以进详情再返回时弹窗还在、焦点仍停在刚才那张卡上——这正是 5569 的行为。
+ * <p>屏宽 82%、居中、不压暗背景、无窗口动画；顶部「搜索」红标 + 关键词 + 「N 个条目 · M 个站点 ·
+ * a/b」，第二行站点 chips（小房子回全部站点），下面「搜索结果」红条 + 两行结果网格
+ * （120×180 海报 + 左上备注 + 图下名称）。点结果只回调宿主去开详情，<b>自己不 dismiss</b>，
+ * 所以进详情再返回时弹窗还在、焦点仍停在刚才那张卡上。
  */
-public class SourceSearchDialog implements VodPresenter.OnClickListener {
+public class SourceSearchDialog {
 
     public interface Listener {
         void onItemClick(Vod item);
     }
 
-    private static final int RENDER_BATCH_SIZE = 8;
-
-    private final List<Vod> pending = new ArrayList<>();
-    private final ArrayObjectAdapter adapter;
     private final Context context;
+    private final List<Vod> all = new ArrayList<>();
+    private final List<Site> sites = new ArrayList<>();
+    private final ArrayObjectAdapter resultAdapter;
+    private final ArrayObjectAdapter siteAdapter;
+
     private Dialog dialog;
     private Listener listener;
     private String keyword = "";
+    private String siteFilter = "";
     private HorizontalGridView recycler;
+    private HorizontalGridView siteRecycler;
     private TextView keywordView;
     private TextView resultCount;
-    private TypingDotsView progress;
+    private TextView badge;
     private TextView empty;
-    private boolean draining;
-    private boolean firstFocused;
-    private boolean finished;
+    private View siteLayout;
+    private View homeBtn;
+    private TypingDotsView progress;
+
     private int progressCurrent;
     private int progressTotal;
+    private boolean finished;
+    private boolean firstFocused;
+    private Runnable dismissCallback;
+    private Runnable backCallback;
 
     private SourceSearchDialog(Context context) {
         this.context = context;
-        // 卡片 120×180dip（size 传的是 px，必须换算），plain=true 隐藏站点/年份/备注角标，
-        // 与 5569 adapter_vod_rect_search.xml 的“纯海报 + 名称”一致
-        int w = ResUtil.dp2px(120);
-        int h = ResUtil.dp2px(180);
-        this.adapter = new ArrayObjectAdapter(new VodPresenter(this, Style.rect(), new int[]{w, h}, true));
+        this.resultAdapter = new ArrayObjectAdapter(new ResultPresenter());
+        this.siteAdapter = new ArrayObjectAdapter(new SitePresenter());
     }
 
     public static SourceSearchDialog create(Context context) {
@@ -74,6 +85,15 @@ public class SourceSearchDialog implements VodPresenter.OnClickListener {
     public SourceSearchDialog keyword(String keyword) {
         this.keyword = keyword == null ? "" : keyword;
         if (keywordView != null) keywordView.setText(this.keyword);
+        return this;
+    }
+
+    public SourceSearchDialog sites(List<Site> sites) {
+        this.sites.clear();
+        if (sites != null) this.sites.addAll(sites);
+        // 默认不过滤，显示全部站点的结果（5569 打开时就是 224 条全部）
+        this.siteFilter = "";
+        rebuildSites();
         return this;
     }
 
@@ -90,29 +110,93 @@ public class SourceSearchDialog implements VodPresenter.OnClickListener {
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            // 5569 的换源弹窗也不压暗、无动画
+            // 5569 的弹窗也不压暗、无动画
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setWindowAnimations(0);
             window.setGravity(Gravity.CENTER);
             DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-            // f63.c0(0.82f)：窗口宽度占屏 82%
             int width = Math.round(metrics.widthPixels * 0.82f);
-            int height = Math.round(metrics.heightPixels * 0.80f);
+            // 5569 实测窗口高约 0.74 屏、整体略偏下（顶部留 180px 左右）
+            int height = Math.round(metrics.heightPixels * 0.74f);
             window.setLayout(width, height);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.y = ResUtil.dp2px(32);
+            window.setAttributes(params);
         }
+        badge = dialog.findViewById(R.id.sourceBadge);
         keywordView = dialog.findViewById(R.id.sourceKeyword);
         resultCount = dialog.findViewById(R.id.sourceResultCount);
         recycler = dialog.findViewById(R.id.sourceRecycler);
+        siteRecycler = dialog.findViewById(R.id.sourceSiteRecycler);
+        siteLayout = dialog.findViewById(R.id.sourceSiteLayout);
+        homeBtn = dialog.findViewById(R.id.sourceHomeBtn);
         progress = dialog.findViewById(R.id.sourceProgress);
         empty = dialog.findViewById(R.id.sourceEmpty);
-        keywordView.setText(keyword);
+
+        // 5569 顶栏是「搜索」红标，右边紧跟计数（不单独显示关键词）
+        badge.setText(R.string.source_search_badge);
+        keywordView.setVisibility(View.GONE);
+
+        recycler.setNumRows(2);
+        recycler.setRowHeight(ResUtil.dp2px(186));
         recycler.setHorizontalSpacing(ResUtil.dp2px(12));
         recycler.setVerticalSpacing(ResUtil.dp2px(12));
-        recycler.setAdapter(new ItemBridgeAdapter(adapter));
+        recycler.setAdapter(new ItemBridgeAdapter(resultAdapter));
+
+        siteRecycler.setHorizontalSpacing(ResUtil.dp2px(10));
+        siteRecycler.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        siteRecycler.setAdapter(new ItemBridgeAdapter(siteAdapter));
+
+        homeBtn.setOnClickListener(v -> {
+            siteFilter = "";
+            rebuildSites();
+            rebuildResults();
+            recycler.requestFocus();
+        });
+
+        rebuildSites();
         updateProgress();
-        drainPending();
-        dialog.setOnDismissListener(d -> pending.clear());
+        dialog.setOnDismissListener(d -> {
+            if (dismissCallback != null) dismissCallback.run();
+        });
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (backCallback != null) backCallback.run();
+                dismiss();
+                return true;
+            }
+            return false;
+        });
         dialog.show();
+    }
+
+    public String keyword() {
+        return keyword;
+    }
+
+    /** 焦点停在结果里的第 index 张（Activity 重建后恢复用）。 */
+    public void select(int index) {
+        if (recycler == null) return;
+        recycler.post(() -> {
+            if (resultAdapter.size() == 0) return;
+            recycler.setSelectedPosition(Math.min(Math.max(0, index), resultAdapter.size() - 1));
+            recycler.requestFocus();
+        });
+    }
+
+    public int selected() {
+        return recycler == null ? 0 : recycler.getSelectedPosition();
+    }
+
+    public SourceSearchDialog onDismiss(Runnable callback) {
+        this.dismissCallback = callback;
+        return this;
+    }
+
+    /** 用户自己按 BACK 关掉弹窗（Activity 被系统销毁导致的 dismiss 不算）。 */
+    public SourceSearchDialog onBack(Runnable callback) {
+        this.backCallback = callback;
+        return this;
     }
 
     public boolean isShowing() {
@@ -126,8 +210,13 @@ public class SourceSearchDialog implements VodPresenter.OnClickListener {
 
     public void addAll(List<Vod> items) {
         if (items == null || items.isEmpty()) return;
-        pending.addAll(items);
-        drainPending();
+        all.addAll(items);
+        if (recycler == null) return;
+        // 增量追加，避免每来一批就 clear 重建（重建会让海报闪一下、焦点跳）
+        for (Vod vod : items) {
+            if (TextUtils.isEmpty(siteFilter) || TextUtils.equals(siteFilter, vod.getSiteKey())) resultAdapter.add(vod);
+        }
+        if (!firstFocused && resultAdapter.size() > 0) focusFirst();
         updateProgress();
     }
 
@@ -138,69 +227,120 @@ public class SourceSearchDialog implements VodPresenter.OnClickListener {
         updateProgress();
     }
 
-    private void drainPending() {
-        if (recycler == null || pending.isEmpty()) {
-            updateProgress();
-            return;
-        }
-        if (draining) return;
-        draining = true;
-        recycler.post(this::drainNextBatch);
+    private void rebuildSites() {
+        if (siteAdapter == null) return;
+        siteAdapter.clear();
+        for (Site site : sites) siteAdapter.add(site);
+        if (siteLayout != null) siteLayout.setVisibility(sites.isEmpty() ? View.INVISIBLE : View.VISIBLE);
     }
 
-    private void drainNextBatch() {
-        if (recycler == null) {
-            draining = false;
-            return;
+    /** 结果按当前站点过滤后重画（f63 里站点 chips 就是切结果集）。 */
+    private void rebuildResults() {
+        if (recycler == null) return;
+        int selected = recycler.getSelectedPosition();
+        boolean hasFocus = recycler.hasFocus();
+        resultAdapter.clear();
+        for (Vod vod : all) {
+            if (TextUtils.isEmpty(siteFilter) || TextUtils.equals(siteFilter, vod.getSiteKey())) resultAdapter.add(vod);
         }
-        if (pending.isEmpty()) {
-            draining = false;
-            updateProgress();
-            return;
-        }
-        int start = adapter.size();
-        int count = Math.min(RENDER_BATCH_SIZE, pending.size());
-        List<Vod> batch = new ArrayList<>(pending.subList(0, count));
-        pending.subList(0, count).clear();
-        adapter.addAll(start, batch);
-        if (start == 0 && !firstFocused) {
-            firstFocused = true;
+        int size = resultAdapter.size();
+        if (size > 0) {
             recycler.post(() -> {
-                recycler.setSelectedPosition(0);
-                recycler.requestFocus();
+                recycler.setSelectedPosition(selected < size ? selected : 0);
+                if (hasFocus || firstFocused) recycler.requestFocus();
             });
+            if (!firstFocused) {
+                firstFocused = true;
+                recycler.post(() -> {
+                    recycler.setSelectedPosition(0);
+                    recycler.requestFocus();
+                });
+            }
         }
-        if (pending.isEmpty()) draining = false;
-        else recycler.postDelayed(this::drainNextBatch, 16);
-        updateProgress();
+        updateEmpty();
+    }
+
+    private void focusFirst() {
+        if (firstFocused || recycler == null || resultAdapter.size() == 0) return;
+        firstFocused = true;
+        recycler.post(() -> {
+            recycler.setSelectedPosition(0);
+            recycler.requestFocus();
+        });
+    }
+
+    private void updateEmpty() {
+        if (recycler == null) return;
+        boolean has = resultAdapter.size() > 0;
+        recycler.setVisibility(has ? View.VISIBLE : View.GONE);
+        empty.setVisibility(has || !finished ? View.GONE : View.VISIBLE);
     }
 
     private void updateProgress() {
         if (recycler == null) return;
-        int count = adapter.size() + pending.size();
-        resultCount.setText(count > 0 ? String.valueOf(count) : "");
-        boolean searching = !finished || !pending.isEmpty() || draining;
-        progress.setVisibility(searching ? View.VISIBLE : View.GONE);
-        if (count > 0) {
-            empty.setVisibility(View.GONE);
-            recycler.setVisibility(View.VISIBLE);
-        } else if (finished) {
-            progress.setVisibility(View.GONE);
-            empty.setVisibility(View.VISIBLE);
-            recycler.setVisibility(View.GONE);
-        } else {
-            empty.setVisibility(View.GONE);
+        String count = context.getString(R.string.source_search_count, all.size(), sites.size(), progressCurrent, progressTotal);
+        resultCount.setText(count);
+        progress.setVisibility(finished || resultAdapter.size() > 0 ? View.GONE : View.VISIBLE);
+        updateEmpty();
+    }
+
+    private class ResultPresenter extends Presenter {
+
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent) {
+            ItemSourceSearchBinding binding = ItemSourceSearchBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+            ViewHolder holder = new ViewHolder(binding.getRoot());
+            holder.view.setTag(binding);
+            return holder;
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, Object object) {
+            ItemSourceSearchBinding binding = (ItemSourceSearchBinding) holder.view.getTag();
+            Vod vod = (Vod) object;
+            binding.name.setText(vod.getName());
+            String remarks = vod.getRemarks();
+            binding.remark.setText(remarks);
+            binding.remark.setVisibility(TextUtils.isEmpty(remarks) ? View.GONE : View.VISIBLE);
+            ImgUtil.load(vod.getName(), vod.getPic(), binding.image, true);
+            // 关键：不 dismiss，进详情返回后弹窗和焦点都保留（5569 f63.j(Vod) 的做法）
+            binding.getRoot().setOnClickListener(v -> {
+                if (listener != null) listener.onItemClick(vod);
+            });
+        }
+
+        @Override
+        public void onUnbindViewHolder(@NonNull ViewHolder holder) {
+            ItemSourceSearchBinding binding = (ItemSourceSearchBinding) holder.view.getTag();
+            if (binding != null) binding.image.setImageDrawable(null);
         }
     }
 
-    @Override
-    public void onItemClick(Vod item) {
-        // 关键：不 dismiss，进详情返回后弹窗和焦点都保留（5569 f63.j(Vod) 的做法）
-        if (listener != null) listener.onItemClick(item);
-    }
+    private class SitePresenter extends Presenter {
 
-    @Override
-    public boolean onLongClick(Vod item) {
-        return false;
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent) {
+            return new ViewHolder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_source_site_chip, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, Object object) {
+            Site site = (Site) object;
+            TextView chip = (TextView) holder.view;
+            chip.setText(site.getName());
+            chip.setSelected(TextUtils.equals(site.getKey(), siteFilter));
+            chip.setOnClickListener(v -> {
+                siteFilter = site.getKey();
+                rebuildSites();
+                rebuildResults();
+                recycler.requestFocus();
+            });
+        }
+
+        @Override
+        public void onUnbindViewHolder(@NonNull ViewHolder holder) {
+        }
     }
 }

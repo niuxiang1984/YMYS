@@ -54,4 +54,6 @@
     <string name="play_change_result">搜索结果</string>
     <string name="play_change_empty">未找到相关资源</string>
     <string name="home_tmdb_tag">TMDB</string>
+    <string name="source_search_badge">搜索</string>
+    <string name="source_search_count">%1$d 个条目 · %2$d 个站点 · %3$d/%4$d</string>
 </resources>
