@@ -10,6 +10,7 @@ let warnToastTimer = null;
 let danmakuMode = 1;
 let danmakuSize = 25;
 let dialogClosing = false;
+const tmdbMode = new URLSearchParams(window.location.search).get('tmdb') === '1';
 
 function search() {
     doAction('search', { word: $('#keyword').val() });
@@ -20,6 +21,14 @@ function push() {
 }
 
 function setting() {
+    if (tmdbMode) {
+        const keyword = $('#setting_text').val().trim();
+        if (!keyword) return;
+        doAction('setting', { text: keyword, name: 'tmdb' });
+        $('#setting_text').val('');
+        warnToast('已发送到电视');
+        return;
+    }
     doAction('setting', { text: $('#setting_text').val(), name: $('#setting_name').val() });
 }
 
@@ -300,7 +309,12 @@ function showPanel(id) {
 
 const tab = parseInt(new URLSearchParams(window.location.search).get('tab')) || 1;
 history.replaceState(null, '');
-showPanel(tab);
+showPanel(tmdbMode ? 4 : tab);
+if (tmdbMode) {
+    $('#setting_name').closest('.md-field').hide();
+    $('#setting_text').attr('placeholder', '输入要搜索的剧名关键词');
+    $('#panel4 button').text('发送到电视');
+}
 
 window.addEventListener('popstate', function () {
     if (dialogClosing) { dialogClosing = false; return; }

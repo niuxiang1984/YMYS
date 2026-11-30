@@ -86,6 +86,8 @@
                     android:includeFontPadding="false"
                     android:nextFocusLeft="@id/tmdbKeyword"
                     android:nextFocusRight="@id/tmdbSearch"
+                    android:nextFocusUp="@id/tmdbSeason"
+                    android:nextFocusDown="@id/tmdbSeason"
                     android:textColor="@color/white"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -105,16 +107,53 @@
                     android:src="@drawable/ic_keyboard_search" />
             </LinearLayout>
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/tmdbKeyboard"
-                android:layout_width="wrap_content"
+            <FrameLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="10dip"
-                android:nextFocusDown="@id/tmdbCandidate"
-                android:overScrollMode="never"
-                app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                app:spanCount="6" />
+                android:layout_marginTop="10dip">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/tmdbKeyboard"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:nextFocusDown="@id/tmdbCandidate"
+                    android:overScrollMode="never"
+                    app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+                    app:spanCount="6" />
+
+                <LinearLayout
+                    android:id="@+id/tmdbQrPanel"
+                    android:layout_width="match_parent"
+                    android:layout_height="170dip"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/tmdbQrCode"
+                        android:layout_width="140dip"
+                        android:layout_height="140dip"
+                        android:contentDescription="扫码用手机输入关键词"
+                        android:scaleType="fitXY" />
+
+                    <TextView
+                        android:id="@+id/tmdbQrBack"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dip"
+                        android:layout_marginTop="6dip"
+                        android:background="@drawable/selector_item_round"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingStart="12dip"
+                        android:paddingEnd="12dip"
+                        android:text="返回键盘"
+                        android:textColor="@color/white"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </FrameLayout>
         </LinearLayout>
 
         <LinearLayout
@@ -170,7 +209,7 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
-                <androidx.recyclerview.widget.RecyclerView
+                <androidx.leanback.widget.HorizontalGridView
                     android:id="@+id/tmdbCandidate"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -179,7 +218,8 @@
                     android:paddingStart="2dip"
                     android:paddingTop="10dip"
                     android:paddingEnd="2dip"
-                     />
+                    app:focusOutEnd="false"
+                    app:focusOutFront="true" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

@@ -18,7 +18,7 @@
         android:id="@+id/tmdbItemImageWrapper"
         android:layout_width="102dip"
         android:layout_height="153dip"
-        android:background="@drawable/selector_tmdb_card"
+        android:background="@null"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:duplicateParentState="true">

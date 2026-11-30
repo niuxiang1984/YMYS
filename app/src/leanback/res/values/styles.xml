@@ -52,8 +52,8 @@
         <item name="tvCurrentRing">@color/tv_player_current_ring</item>
     </style>
 
-    <style name="Theme.Splash" parent="Theme.Base">
-        <item name="android:windowBackground">@drawable/startup_window_background</item>
+    <style name="Theme.Splash" parent="Theme.App">
+        <item name="android:windowBackground">@drawable/splash_window_background</item>
     </style>
 
     <style name="Theme.App" parent="Theme.Base" />

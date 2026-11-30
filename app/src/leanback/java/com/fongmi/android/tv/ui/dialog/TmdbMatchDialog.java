@@ -2,11 +2,14 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -20,9 +23,10 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.FragmentActivity;
-
-
-
+import androidx.leanback.widget.ArrayObjectAdapter;
+import androidx.leanback.widget.HorizontalGridView;
+import androidx.leanback.widget.ItemBridgeAdapter;
+import androidx.leanback.widget.Presenter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,9 +36,20 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.TmdbConfig;
 import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.bean.Word;
+import com.fongmi.android.tv.event.ServerEvent;
+import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.TmdbService;
 import com.fongmi.android.tv.ui.custom.CustomEditText;
+import com.fongmi.android.tv.utils.QRCode;
+import com.fongmi.android.tv.utils.SearchSuggest;
+import com.github.catvod.net.OkHttp;
 
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,11 +58,16 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.Response;
+
 /**
- * 261124 首页 V2 的「TMDB 手动匹配」弹窗。
+ * 261124 首页 V2 的「TMDB 手动匹配」弹窗（一比一移植）。
  *
- * <p>卡片行聚焦时按方向下键调出：先把剧名清洗成关键词，左侧 30 键自绘键盘（6 列）+ 季数按钮 +
- * 搜索按钮，右侧是扳机结果候选横列表；选中候选即回调首页用它重取 hero（剧照 / logo / 简介 / 评分）。
+ * <p>卡片行聚焦时按方向下键调出：键盘第 4 个图标键（二维码）扫码可让手机端输入关键词，
+ * 上/下方向键直接加减季数；候选行是 leanback HorizontalGridView，聚焦卡按 1.08 放大。
+ * 窗口宽度为屏宽 82%，不压暗背景、无窗口动画——与 261124 一致。
  */
 public class TmdbMatchDialog {
 
@@ -58,7 +78,8 @@ public class TmdbMatchDialog {
     private static final int KEY_LEFT = -1;
     private static final int KEY_RIGHT = -2;
     private static final int KEY_BACK = -3;
-    private static final int KEY_SEARCH = -4;
+    private static final int KEY_QR = -4;
+    private static final int SUGGEST_DELAY = 300;
 
     private static final Pattern SEASON = Pattern.compile(
             "(?:第\\s*([0-9一二三四五六七八九十百零两]+)\\s*季|season\\s*(\\d{1,2})|s(\\d{1,2}))",
@@ -81,13 +102,22 @@ public class TmdbMatchDialog {
     private CustomEditText keyword;
     private TextView seasonBtn;
     private TextView resultCount;
+    private androidx.appcompat.widget.AppCompatImageView searchBtn;
     private TextView empty;
-    private RecyclerView candidate;
-    private MatchAdapter matchAdapter;
+    private RecyclerView suggestion;
+    private RecyclerView keyboard;
+    private HorizontalGridView candidate;
+    private ArrayObjectAdapter candidateAdapter;
+    private View qrPanel;
+    private ImageView qrCode;
+    private TextView qrBack;
     private KeyAdapter keyAdapter;
     private SuggestAdapter suggestAdapter;
     private int season = 1;
     private boolean loading;
+    private int searchSeq;
+    private int suggestSeq;
+    private Runnable suggestTask;
 
     public static TmdbMatchDialog create() {
         return new TmdbMatchDialog();
@@ -111,27 +141,34 @@ public class TmdbMatchDialog {
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            WindowManager.LayoutParams lp = window.getAttributes();
-            lp.dimAmount = 0.72f;
-            window.setAttributes(lp);
+            // 261124: gh.T() 里 clearFlags(FLAG_DIM_BEHIND) + setWindowAnimations(0)，弹窗不压暗、无动画
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setWindowAnimations(0);
             window.setGravity(Gravity.CENTER);
             DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-            int width = Math.round(Math.min(metrics.widthPixels - dp(activity, 48), dp(activity, 880)));
+            // 261124: gh.d0(0.82f) 是窗口宽度占屏比，不是压暗
+            int width = Math.round(metrics.widthPixels * 0.82f);
             window.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
-            // 键盘是自己画的，别让系统输入法弹出来抢焦点
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
         keyword = dialog.findViewById(R.id.tmdbKeyword);
         seasonBtn = dialog.findViewById(R.id.tmdbSeason);
+        searchBtn = dialog.findViewById(R.id.tmdbSearch);
         resultCount = dialog.findViewById(R.id.tmdbResultCount);
         empty = dialog.findViewById(R.id.tmdbEmpty);
+        suggestion = dialog.findViewById(R.id.tmdbSuggestion);
+        keyboard = dialog.findViewById(R.id.tmdbKeyboard);
         candidate = dialog.findViewById(R.id.tmdbCandidate);
+        qrPanel = dialog.findViewById(R.id.tmdbQrPanel);
+        qrCode = dialog.findViewById(R.id.tmdbQrCode);
+        qrBack = dialog.findViewById(R.id.tmdbQrBack);
         bindKeyboard();
         bindSuggestions();
         bindCandidate();
         bindActions();
         fillInitial();
+        EventBus.getDefault().register(this);
+        dialog.setOnDismissListener(d -> unregister());
         dialog.show();
         keyword.post(() -> {
             keyword.requestFocus();
@@ -139,81 +176,159 @@ public class TmdbMatchDialog {
         });
     }
 
+    private void unregister() {
+        try {
+            EventBus.getDefault().unregister(this);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void bindKeyboard() {
-        RecyclerView keyboard = dialog.findViewById(R.id.tmdbKeyboard);
         keyboard.setLayoutManager(new GridLayoutManager(keyboard.getContext(), 6));
         keyboard.setAdapter(keyAdapter = new KeyAdapter());
         List<Object> keys = new ArrayList<>();
         keys.add(KEY_LEFT);
         keys.add(KEY_RIGHT);
         keys.add(KEY_BACK);
-        keys.add(KEY_SEARCH);
+        keys.add(KEY_QR);
         for (char c = 'A'; c <= 'Z'; c++) keys.add(String.valueOf(c));
         keyAdapter.setKeys(keys);
     }
 
     private void bindSuggestions() {
-        RecyclerView suggestion = dialog.findViewById(R.id.tmdbSuggestion);
         suggestion.setLayoutManager(new LinearLayoutManager(suggestion.getContext(), RecyclerView.HORIZONTAL, false));
         suggestion.setAdapter(suggestAdapter = new SuggestAdapter());
     }
 
     private void bindCandidate() {
-        matchAdapter = new MatchAdapter();
-        candidate.setLayoutManager(new LinearLayoutManager(candidate.getContext(), RecyclerView.HORIZONTAL, false));
-        candidate.setAdapter(matchAdapter);
+        candidate.setHorizontalSpacing(dp(8));
+        candidateAdapter = new ArrayObjectAdapter(new MatchPresenter());
+        candidate.setAdapter(new ItemBridgeAdapter(candidateAdapter));
     }
 
     private void bindActions() {
         keyword.setShowSoftInputOnFocus(false);
-        seasonBtn.setText(String.valueOf(season));
-        seasonBtn.setOnClickListener(v -> {
-            season = season >= 20 ? 1 : season + 1;
-            seasonBtn.setText(String.valueOf(season));
+        keyword.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                scheduleSuggest();
+            }
         });
-        dialog.findViewById(R.id.tmdbSearch).setOnClickListener(v -> search());
         keyword.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                focusFirstKey();
-                return true;
-            }
             if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
-                search();
+                searchNow();
                 return true;
             }
             return false;
         });
-    }
-
-    private void focusFirstKey() {
-        RecyclerView keyboard = dialog.findViewById(R.id.tmdbKeyboard);
-        if (keyboard == null) return;
-        keyboard.post(() -> {
-            RecyclerView.ViewHolder holder = keyboard.findViewHolderForAdapterPosition(0);
-            if (holder != null) holder.itemView.requestFocus();
-            else keyboard.requestFocus();
+        seasonBtn.setOnClickListener(v -> changeSeason(1));
+        seasonBtn.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                changeSeason(1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                changeSeason(-1);
+                return true;
+            }
+            if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && event.getRepeatCount() > 0) {
+                setSeason(0);
+                return true;
+            }
+            return false;
         });
+        searchBtn.setOnClickListener(v -> searchNow());
+        searchBtn.setOnLongClickListener(v -> {
+            resetKeyword();
+            return true;
+        });
+        searchBtn.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && event.getRepeatCount() > 0) {
+                resetKeyword();
+                return true;
+            }
+            return false;
+        });
+        qrBack.setOnClickListener(v -> hideQr());
     }
 
     private void fillInitial() {
         String name = vod == null ? "" : vod.getName();
         keyword.setText(name);
-        keyword.setSelection(name.length());
+        keyword.setSelection(keyword.getText() == null ? 0 : keyword.getText().length());
         season = parseSeason(name);
         seasonBtn.setText(String.valueOf(season));
-        List<String> words = suggestionsFor(name);
-        suggestAdapter.setItems(words);
+        resultCount.setText("输入关键词后点击右侧搜索按钮");
+        suggestAdapter.setItems(suggestionsFor(name));
+        // 261124 打开弹窗即用当前剧名搜索一次
+        if (!TextUtils.isEmpty(name.trim())) searchNow();
     }
 
-    private void fillSuggestions() {
-        suggestAdapter.setItems(suggestionsFor(keyword.getText().toString().trim()));
+    private String text() {
+        return keyword == null ? "" : keyword.getText().toString().trim();
     }
 
-    private void search() {
-        if (loading) return;
-        String kw = keyword.getText().toString().trim();
+    private void scheduleSuggest() {
+        if (suggestTask != null) main.removeCallbacks(suggestTask);
+        suggestTask = this::loadSuggest;
+        main.postDelayed(suggestTask, SUGGEST_DELAY);
+    }
+
+    /** 261124 的 I0：爱奇艺联想接口，失败回退本地规则词。 */
+    private void loadSuggest() {
+        String kw = text();
+        if (TextUtils.isEmpty(kw)) {
+            suggestAdapter.setItems(new ArrayList<>());
+            return;
+        }
+        suggestAdapter.setItems(suggestionsFor(kw));
+        int seq = ++suggestSeq;
+        OkHttp.newCall(SearchSuggest.iqiyiUrl(kw)).enqueue(new Callback() {
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                String body = response.body() == null ? "" : response.body().string();
+                List<String> words = new ArrayList<>();
+                if (!TextUtils.isEmpty(body)) {
+                    for (Word.Data item : SearchSuggest.parseIqiyi(body)) {
+                        String title = item.getTitle();
+                        if (TextUtils.isEmpty(title)) continue;
+                        if (words.contains(title)) continue;
+                        words.add(title);
+                        if (words.size() >= 10) break;
+                    }
+                }
+                main.post(() -> {
+                    if (seq != suggestSeq || dialog == null || !dialog.isShowing()) return;
+                    suggestAdapter.setItems(words.isEmpty() ? suggestionsFor(kw) : words);
+                });
+            }
+
+            @Override
+            public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                main.post(() -> {
+                    if (seq != suggestSeq || dialog == null || !dialog.isShowing()) return;
+                    suggestAdapter.setItems(suggestionsFor(kw));
+                });
+            }
+        });
+    }
+
+    /** 261124 的 i0：立刻用当前关键词搜索。 */
+    private void searchNow() {
+        String kw = text();
         if (TextUtils.isEmpty(kw)) return;
+        final int seq = ++searchSeq;
         setLoading(true);
         new Thread(() -> {
             List<TmdbItem> items;
@@ -224,26 +339,34 @@ public class TmdbMatchDialog {
             }
             List<TmdbItem> out = items == null ? new ArrayList<>() : new ArrayList<>(items);
             main.post(() -> {
-                if (dialog == null || !dialog.isShowing()) return;
+                if (seq != searchSeq || dialog == null || !dialog.isShowing()) return;
                 setLoading(false);
                 applyResults(out);
             });
         }).start();
     }
 
+    /** 261124 的 k0：把关键词重置回清洗后的剧名并重搜。 */
+    private void resetKeyword() {
+        String name = vod == null ? "" : vod.getName();
+        String cleaned = clean(name);
+        keyword.setText(TextUtils.isEmpty(cleaned) ? name : cleaned);
+        keyword.setSelection(keyword.getText() == null ? 0 : keyword.getText().length());
+        searchNow();
+    }
+
     private void applyResults(List<TmdbItem> items) {
         results.clear();
         results.addAll(items);
-        
-        matchAdapter.setItems(items);
+        candidateAdapter.clear();
+        candidateAdapter.addAll(0, items);
         resultCount.setText(String.format(Locale.US, "%d 个条目", items.size()));
         empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
         candidate.setVisibility(items.isEmpty() ? View.INVISIBLE : View.VISIBLE);
         if (!items.isEmpty()) {
             candidate.post(() -> {
-                RecyclerView.ViewHolder holder = candidate.findViewHolderForAdapterPosition(0);
-                if (holder != null) holder.itemView.requestFocus();
-                else candidate.requestFocus();
+                int position = candidate.getSelectedPosition();
+                candidate.setSelectedPosition(items.size() > position ? position : 0);
             });
         }
     }
@@ -254,12 +377,20 @@ public class TmdbMatchDialog {
         empty.setVisibility(View.GONE);
     }
 
+    private void changeSeason(int delta) {
+        setSeason(season + delta);
+    }
+
+    private void setSeason(int value) {
+        season = Math.max(0, Math.min(50, value));
+        if (seasonBtn != null) seasonBtn.setText(String.valueOf(season));
+    }
+
     private void insert(String text) {
         int start = Math.max(0, keyword.getSelectionStart());
         if (start > keyword.getText().length()) start = keyword.getText().length();
         keyword.getText().insert(start, text);
         keyword.setSelection(start + text.length());
-        fillSuggestions();
     }
 
     private void backspace() {
@@ -269,10 +400,7 @@ public class TmdbMatchDialog {
             keyword.getText().delete(Math.min(start, end), Math.max(start, end));
         } else if (start > 0) {
             keyword.getText().delete(start - 1, start);
-        } else {
-            return;
         }
-        fillSuggestions();
     }
 
     private void move(int delta) {
@@ -281,7 +409,51 @@ public class TmdbMatchDialog {
         keyword.setSelection(position);
     }
 
-    /** 261124 m0()：把剧名清洗成能命中 TMDB 的关键词。 */
+    private void focusFirstKey() {
+        if (keyboard == null) return;
+        keyboard.post(() -> {
+            RecyclerView.ViewHolder holder = keyboard.findViewHolderForAdapterPosition(0);
+            if (holder != null) holder.itemView.requestFocus();
+            else keyboard.requestFocus();
+        });
+    }
+
+    /** 261124: 键盘 ic_qr 键 → 140px 二维码 + 隐藏建议条 + 隐藏键盘面板（焦点到「返回键盘」）。 */
+    private void showQr() {
+        if (qrPanel == null || qrPanel.getVisibility() == View.VISIBLE) return;
+        String url = Server.get().getAddress() + "?tab=4&tmdb=1";
+        Bitmap bitmap = QRCode.getBitmap(url, 140, 0);
+        if (bitmap == null) return;
+        qrCode.setImageBitmap(bitmap);
+        suggestion.setVisibility(View.GONE);
+        keyboard.setVisibility(View.GONE);
+        qrPanel.setVisibility(View.VISIBLE);
+        qrBack.requestFocus();
+        if (dialog != null) dialog.setCancelable(false);
+        setCandidateNextFocusLeft(R.id.tmdbQrCode);
+    }
+
+    /** 261124 的 h0：收起二维码面板，恢复弹窗可取消，焦点回搜索键。 */
+    private void hideQr() {
+        if (qrPanel == null) return;
+        qrPanel.setVisibility(View.GONE);
+        keyboard.setVisibility(View.VISIBLE);
+        suggestion.setVisibility(View.VISIBLE);
+        qrCode.setImageDrawable(null);
+        if (dialog != null) dialog.setCancelable(true);
+        searchBtn.requestFocus();
+        setCandidateNextFocusLeft(View.NO_ID);
+    }
+
+    private void setCandidateNextFocusLeft(int id) {
+        if (candidate == null) return;
+        for (int i = 0; i < candidate.getChildCount(); i++) {
+            View child = candidate.getChildAt(i);
+            if (child != null) child.setNextFocusLeftId(id);
+        }
+    }
+
+    /** 261124 的 m0：把剧名清洗成能命中 TMDB 的关键词。 */
     private String clean(String name) {
         if (TextUtils.isEmpty(name)) return "";
         String out = name.trim();
@@ -301,7 +473,7 @@ public class TmdbMatchDialog {
         if (!TextUtils.isEmpty(cleaned)) out.add(cleaned);
         Matcher matcher = YEAR.matcher(name == null ? "" : name);
         if (matcher.find() && !TextUtils.isEmpty(cleaned)) out.add(cleaned + " " + matcher.group());
-        if (!TextUtils.isEmpty(name)) out.add(name.trim());
+        if (!TextUtils.isEmpty(name) && !TextUtils.isEmpty(name.trim())) out.add(name.trim());
         return new ArrayList<>(out);
     }
 
@@ -340,8 +512,23 @@ public class TmdbMatchDialog {
         return 0;
     }
 
-    private static int dp(Context context, int value) {
+    private int dp(int value) {
+        Context context = keyword == null ? null : keyword.getContext();
+        if (context == null) return value;
         return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    /** 261124 onServerEvent：手机端（?tab=4&tmdb=1）扫码输入的关键词回传。 */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onServerEvent(ServerEvent event) {
+        if (event == null || event.type() != ServerEvent.Type.SETTING) return;
+        if (dialog == null || !dialog.isShowing() || keyword == null) return;
+        String text = event.text() == null ? "" : event.text().trim();
+        if (TextUtils.isEmpty(text)) return;
+        keyword.setText(text);
+        keyword.setSelection(text.length());
+        hideQr();
+        searchNow();
     }
 
     private class KeyAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -378,7 +565,7 @@ public class TmdbMatchDialog {
                 icon.icon.setImageResource(iconRes(action));
                 icon.icon.setOnClickListener(v -> {
                     if (action == KEY_BACK) backspace();
-                    else if (action == KEY_SEARCH) search();
+                    else if (action == KEY_QR) showQr();
                     else move(action == KEY_LEFT ? -1 : 1);
                 });
             } else if (holder instanceof TextHolder) {
@@ -393,7 +580,7 @@ public class TmdbMatchDialog {
             if (action == KEY_LEFT) return R.drawable.ic_keyboard_left;
             if (action == KEY_RIGHT) return R.drawable.ic_keyboard_right;
             if (action == KEY_BACK) return R.drawable.ic_keyboard_back;
-            return R.drawable.ic_keyboard_search;
+            return R.drawable.ic_qr;
         }
 
         @Override
@@ -426,7 +613,7 @@ public class TmdbMatchDialog {
 
         void setItems(List<String> values) {
             items.clear();
-            items.addAll(values);
+            if (values != null) items.addAll(values);
             notifyDataSetChanged();
         }
 
@@ -443,7 +630,7 @@ public class TmdbMatchDialog {
             holder.text.setOnClickListener(v -> {
                 keyword.setText(word);
                 keyword.setSelection(word.length());
-                search();
+                searchNow();
             });
         }
 
@@ -462,47 +649,48 @@ public class TmdbMatchDialog {
         }
     }
 
-    private class MatchAdapter extends RecyclerView.Adapter<MatchHolder> {
-
-        private final List<TmdbItem> items = new ArrayList<>();
-
-        void setItems(List<TmdbItem> values) {
-            items.clear();
-            items.addAll(values);
-            notifyDataSetChanged();
-        }
+    /** 261124 lh3：候选卡；聚焦 1.08 放大 + translationZ 5（不额外画描边）。 */
+    private class MatchPresenter extends Presenter {
 
         @NonNull
         @Override
-        public MatchHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new MatchHolder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_tmdb_match, parent, false));
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent) {
+            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_tmdb_match, parent, false);
+            view.setFocusable(true);
+            view.setFocusableInTouchMode(true);
+            view.setOnFocusChangeListener((v, hasFocus) -> {
+                v.setScaleX(hasFocus ? 1.08f : 1f);
+                v.setScaleY(hasFocus ? 1.08f : 1f);
+                v.setTranslationZ(hasFocus ? dp(5) : 0f);
+            });
+            return new MatchHolder(view);
         }
 
         @Override
-        public void onBindViewHolder(@NonNull MatchHolder holder, int position) {
-            TmdbItem data = items.get(position);
-            holder.title.setText(data.getTitle());
-            holder.type.setText(data.isTv() ? "TV" : "MOV");
+        public void onBindViewHolder(@NonNull ViewHolder holder, Object item) {
+            MatchHolder match = (MatchHolder) holder;
+            TmdbItem data = (TmdbItem) item;
+            match.title.setText(data.getTitle());
+            match.type.setText(data.isTv() ? "TV" : "MOV");
             String subtitle = data.getSubtitle();
             Matcher matcher = YEAR.matcher(subtitle == null ? "" : subtitle);
             boolean hasYear = matcher.find();
-            holder.year.setText(hasYear ? matcher.group() : "");
-            holder.year.setVisibility(hasYear ? View.VISIBLE : View.GONE);
-            holder.meta.setText(TextUtils.isEmpty(subtitle) ? (data.isTv() ? "剧集" : "电影") : subtitle);
-            Glide.with(holder.image.getContext()).load(data.getPosterUrl()).dontAnimate().into(holder.image);
-            holder.itemView.setOnClickListener(v -> {
+            match.year.setText(hasYear ? matcher.group() : "");
+            match.year.setVisibility(hasYear ? View.VISIBLE : View.GONE);
+            match.meta.setText(TextUtils.isEmpty(subtitle) ? (data.isTv() ? "剧集" : "电影") : subtitle);
+            Glide.with(match.image.getContext()).load(data.getPosterUrl()).dontAnimate().into(match.image);
+            match.view.setOnClickListener(v -> {
                 if (listener != null) listener.onMatched(vod, data, season);
                 dismiss();
             });
         }
 
         @Override
-        public int getItemCount() {
-            return items.size();
+        public void onUnbindViewHolder(@NonNull ViewHolder holder) {
         }
     }
 
-    private class MatchHolder extends RecyclerView.ViewHolder {
+    private class MatchHolder extends Presenter.ViewHolder {
 
         final ImageView image;
         final TextView type;
@@ -521,6 +709,7 @@ public class TmdbMatchDialog {
     }
 
     private void dismiss() {
+        unregister();
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         dialog = null;
     }
@@ -529,4 +718,3 @@ public class TmdbMatchDialog {
         return new ArrayList<>(results);
     }
 }
-
