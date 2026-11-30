@@ -104,23 +104,36 @@ public class TmdbImageSelector {
         return originalUrl(fallback);
     }
 
-    /** 首页 V2 的剧名 logo：取 images.logos 里的位图（svg 不行），中文优先、英文次之。 */
+    /**
+     * 首页 V2 的剧名 logo：取 images.logos 里的位图（svg 不行），中文优先、英文次之、
+     * 无语言图再次之，最后兜任意语言。
+     *
+     * <p>最后一档是针对非中英片：印尼/泰/韩/日这类站点剧集在 TMDB 上往往只有
+     * {@code iso_639_1 = id/ko/ja} 的 logo，只认 zh/en 就只剩文字剧名，而 261124 原件是能显示出来的。
+     */
     public static String logo(JsonObject detail, String imageBase) {
         String zh = pickLogo(detail, imageBase, "zh");
         if (!isEmpty(zh)) return zh;
         String en = pickLogo(detail, imageBase, "en");
         if (!isEmpty(en)) return en;
-        return pickLogo(detail, imageBase, null);
+        String none = pickLogo(detail, imageBase, null);
+        if (!isEmpty(none)) return none;
+        return pickLogo(detail, imageBase, ANY_LANG);
     }
 
+    private static final String ANY_LANG = "*";
+
     private static String pickLogo(JsonObject detail, String base, String lang) {
+        boolean any = ANY_LANG.equals(lang);
         for (JsonElement element : array(detail, "images", "logos")) {
             if (!element.isJsonObject()) continue;
             JsonObject object = element.getAsJsonObject();
             String path = string(object, "file_path");
             if (isEmpty(path) || path.toLowerCase().endsWith(".svg")) continue;
             String iso = string(object, "iso_639_1");
-            if (lang == null ? !isEmpty(iso) : iso == null || !iso.toLowerCase().startsWith(lang)) continue;
+            if (!any) {
+                if (lang == null ? !isEmpty(iso) : iso == null || !iso.toLowerCase().startsWith(lang)) continue;
+            }
             // 照 261124（vg3#t(JsonObject)）：按 TMDB 返回顺序取第一个语言命中的位图，不比像素大小。
             // 同一部剧常有「竖版书法」和「横排大字」两张 zh logo，261124 拿到的是返回顺序里靠前的竖版，
             // 我们按像素最大挑就挑到了横排那张，所以 logo 又宽又不像。

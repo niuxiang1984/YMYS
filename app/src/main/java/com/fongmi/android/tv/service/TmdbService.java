@@ -191,10 +191,11 @@ public class TmdbService {
     }
 
     private String detailUrl(@NonNull TmdbItem item, @NonNull TmdbConfig config, boolean includeRelated, boolean disambiguation) {
+        // 详情（首页 hero 用这一份）不传 include_image_language：261124 原件从不加这个参数，
+        // 传了只认 zh/en/null，非中英片（如印尼片只有 id 版 logo）的剧名 logo 会被整个筛掉。
         return apiBuilder(config.getApiBase() + "/" + item.getMediaType() + "/" + item.getTmdbId(), config)
                 .addQueryParameter("language", requestLanguage(config))
                 .addQueryParameter("append_to_response", disambiguation ? disambiguationAppend(item) : detailAppend(item, includeRelated))
-                .addQueryParameter("include_image_language", IMAGE_LANGS)
                 .build()
                 .toString();
     }
@@ -954,7 +955,9 @@ public class TmdbService {
     }
 
     String detailCacheKey(@NonNull TmdbItem item, @NonNull TmdbConfig config, boolean includeRelated) {
-        return cacheKey("detail", item.getMediaType(), item.getTmdbId(), cacheLanguage(config), includeRelated ? "full" : "core");
+        // 与 sourceDetailCacheKey 一样带上 imgs=all，否则 detail() 走 fallbackKeys 时仍会命中
+        // 老版本「只存 zh/en/null 图」的缓存，外语片的剧名 logo 依旧出不来。
+        return cacheKey("detail", item.getMediaType(), item.getTmdbId(), cacheLanguage(config), includeRelated ? "full" : "core", "imgs=all");
     }
 
     /** 消歧 lite 详情的缓存键：与完整详情、core 详情都不共用条目。 */
@@ -967,7 +970,9 @@ public class TmdbService {
         for (String capability : missing) if (!TextUtils.isEmpty(capability)) capabilities.add(capability.trim().toLowerCase(Locale.ROOT));
         capabilities.sort(String::compareTo);
         String mask = capabilities.isEmpty() ? "none" : String.join(",", capabilities);
-        return cacheKey("tmdb-detail", item.getMediaType(), item.getTmdbId(), "season=" + Math.max(0, seasonNumber), "lang=" + cacheLanguage(config), "include=" + mask);
+        // "imgs=all"：详情请求已经不再按 zh/en/null 过滤图片（见 detailUrl），
+        // key 加这一档，让旧版本过滤过的 detail 缓存整体失效，否则升级后仍命中旧数据、外语 logo 还是空。
+        return cacheKey("tmdb-detail", item.getMediaType(), item.getTmdbId(), "season=" + Math.max(0, seasonNumber), "lang=" + cacheLanguage(config), "include=" + mask, "imgs=all");
     }
 
     String searchCacheKey(@NonNull String keyword, @NonNull TmdbConfig config) {

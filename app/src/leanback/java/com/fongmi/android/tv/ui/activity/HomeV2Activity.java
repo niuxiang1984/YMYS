@@ -730,7 +730,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         // 尺寸与位置在代码里再钉一次：XML 里靠 gravity/margin 排布时，实测会被 measure 塌成 padding 大小
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ResUtil.dp2px(150), ResUtil.dp2px(210), Gravity.END | Gravity.TOP);
-        lp.topMargin = ResUtil.dp2px(72);
+        lp.topMargin = ResUtil.dp2px(40);
         lp.rightMargin = ResUtil.dp2px(80);
         mBinding.posterCard.setLayoutParams(lp);
         mBinding.posterCard.setVisibility(View.VISIBLE);
@@ -876,6 +876,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         return handled;
     }
 }
+
 
 
 
