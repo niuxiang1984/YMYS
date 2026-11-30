@@ -150,7 +150,12 @@ public final class HeroArtworkResolver {
             List<TmdbItem> items = service.search(keyword, config);
             if (items.isEmpty()) return HeroInfo.EMPTY;
             TmdbItem item = items.get(0);
-            return fromDetail(item, service.detail(item, config, false), config);
+            try {
+                return fromDetail(item, service.detail(item, config, false), config);
+            } catch (Throwable e) {
+                // detail 炸了也别丢整条：至少把 search 结果里的竖版海报留给右上小卡片
+                return fromItem(item);
+            }
         } catch (Throwable e) {
             return HeroInfo.EMPTY;
         }
@@ -188,6 +193,13 @@ public final class HeroArtworkResolver {
         } catch (Throwable e) {
             return HeroInfo.EMPTY;
         }
+    }
+
+    /** 只拿到 search 结果（detail 没取到）时的兜底：竖版海报给右上小卡片，其余留给站点数据。 */
+    private HeroInfo fromItem(TmdbItem item) {
+        String poster = item == null || item.getPosterUrl() == null ? "" : item.getPosterUrl();
+        String mediaType = item == null ? "" : item.getMediaType();
+        return new HeroInfo("", "", poster, "", "", "", mediaType, 0, 0, "", 0);
     }
 
     private HeroInfo fromDetail(TmdbItem item, JsonObject detail, TmdbConfig config) {
@@ -248,3 +260,5 @@ public final class HeroArtworkResolver {
         return value == null || value.trim().isEmpty();
     }
 }
+
+

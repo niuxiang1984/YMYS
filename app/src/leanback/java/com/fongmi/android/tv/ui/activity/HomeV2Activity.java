@@ -9,6 +9,7 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
+import android.util.DisplayMetrics;
 import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.ViewParent;
@@ -69,6 +70,8 @@ import java.util.Locale;
 public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClickListener, TypeAdapter.OnClickListener, NavMenuAdapter.OnClickListener, SiteListener {
 
     private static final long HOME_LONG_PRESS = 450;
+    /** 选中卡片放大倍数（用户要求比 1.06 更明显）。 */
+    private static final float CARD_SCALE = 1.09f;
     private static final long HOME_DOUBLE_CLICK = 300;
     private static final long HOME_SINGLE_DELAY = 420;
     /** 剧照超过这个时间还没铺上来，就先摆出壁纸 + 竖海报小卡片。 */
@@ -264,6 +267,34 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         return true;
     }
 
+    /** 选中卡片放大：pivot 打在底边中点，卡片向上/左右长，图下的名称不会被裁。 */
+    private void scaleCards(RecyclerView parent, RecyclerView.ViewHolder selected) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View view = parent.getChildAt(i);
+            if (view == null) continue;
+            animateCard(view, selected != null && view == selected.itemView);
+        }
+    }
+
+    /** 首屏卡片还没量出宽高时 selected 回调里 child 常是 null，这里补一次。 */
+    private void refreshCardScale() {
+        mBinding.recycler.post(() -> scaleCards(mBinding.recycler,
+                mBinding.recycler.findViewHolderForAdapterPosition(mBinding.recycler.getSelectedPosition())));
+    }
+
+    private void animateCard(View view, boolean selected) {
+        if (view.getWidth() > 0 && view.getHeight() > 0) {
+            view.setPivotX(view.getWidth() / 2f);
+            view.setPivotY(view.getHeight() / 2f);
+        }
+        view.animate().cancel();
+        view.animate()
+                .scaleX(selected ? CARD_SCALE : 1f)
+                .scaleY(selected ? CARD_SCALE : 1f)
+                .setDuration(selected ? 180 : 140)
+                .start();
+    }
+
     private void setRecycler() {
         Style style = Style.rect();
         int imageHeight = ResUtil.dp2px(180);
@@ -277,6 +308,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 if (position < 0 || position >= mAdapter.size()) return;
                 Object object = mAdapter.get(position);
                 if (object instanceof Vod) updateHero((Vod) object);
+                scaleCards(parent, child);
             }
         });
         mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
@@ -378,6 +410,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mAdapter.addAll(0, list);
         mBinding.recycler.setSelectedPosition(0);
         updateHero(list.get(0));
+        refreshCardScale();
         if (getCurrentFocus() == null) mBinding.recycler.requestFocus();
     }
 
@@ -532,9 +565,15 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     /** logo 高度按屏高 33% 走，和 261124 的观感一致；各设备分辨率不同也不用改 dp。 */
     private void applyHeroLogoHeight() {
-        int height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.33f);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int height = Math.round(dm.heightPixels * 0.26f);
+        // 宽度上限：261124 原件 heroLogoImg 的 maxWidth=720dp，再叠一层屏宽 45% 兜底，
+        // 免得在 density 偏高的屏上 720dp 又变成半屏以上的横条。横版 logo 超宽时
+        // ImageView 会按 fitStart 等比缩进去，所以观感和 261124 一致。
+        int maxWidth = Math.min(ResUtil.dp2px(640), Math.round(dm.widthPixels * 0.38f));
         ViewGroup.LayoutParams params = mBinding.heroLogoImg.getLayoutParams();
-        if (params.height == height) return;
+        mBinding.heroLogoImg.setMaxWidth(maxWidth);
+        if (params.height == height && params.width == ViewGroup.LayoutParams.WRAP_CONTENT) return;
         params.height = height;
         params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
         mBinding.heroLogoImg.setLayoutParams(params);
@@ -767,3 +806,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         return super.dispatchKeyEvent(event);
     }
 }
+
+
+
+
+

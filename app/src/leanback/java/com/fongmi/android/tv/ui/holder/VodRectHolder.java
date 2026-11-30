@@ -13,8 +13,6 @@ import com.fongmi.android.tv.utils.ImgUtil;
 
 public class VodRectHolder extends BaseVodHolder {
 
-    private static final float FOCUS_SCALE = 1.06f;
-
     private final VodPresenter.OnClickListener listener;
     private final AdapterVodRectBinding binding;
     private boolean plain;
@@ -52,22 +50,14 @@ public class VodRectHolder extends BaseVodHolder {
         binding.getRoot().setOnLongClickListener(v -> listener.onLongClick(item));
         // 海报一律铺满卡片（centerCrop），不留黑边
         ImgUtil.load(item.getName(), item.getPic(), binding.image, true);
-        // 聚焦时卡片轻微放大，271124 的手感
-        if (plain) {
-            float scale = binding.getRoot().isFocused() ? FOCUS_SCALE : 1f;
-            binding.thumb.setScaleX(scale);
-            binding.thumb.setScaleY(scale);
-            binding.getRoot().setOnFocusChangeListener((v, hasFocus) -> binding.thumb.animate()
-                    .scaleX(hasFocus ? FOCUS_SCALE : 1f)
-                    .scaleY(hasFocus ? FOCUS_SCALE : 1f)
-                    .setDuration(hasFocus ? 180 : 140)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .start());
-        } else {
-            binding.getRoot().setOnFocusChangeListener(null);
-            binding.thumb.setScaleX(1f);
-            binding.thumb.setScaleY(1f);
-        }
+        // 放大不在 holder 里做：leanback 的 ItemBridgeAdapter 会重设 focus 监听，
+        // 统一交给 HomeV2Activity 的 selected 回调处理（selected 状态比 focus 稳）。
+        binding.getRoot().setOnFocusChangeListener(null);
+        binding.getRoot().setClipChildren(false);
+        binding.getRoot().setScaleX(1f);
+        binding.getRoot().setScaleY(1f);
+        binding.thumb.setScaleX(1f);
+        binding.thumb.setScaleY(1f);
     }
 
     @Override
@@ -75,3 +65,6 @@ public class VodRectHolder extends BaseVodHolder {
         Glide.with(binding.image).clear(binding.image);
     }
 }
+
+
+
