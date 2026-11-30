@@ -315,9 +315,10 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (mAppending || mCategoryLoading) return;
         if (TextUtils.isEmpty(mCurrentTypeId) || "home".equals(mCurrentTypeId)) return;
         if (mPageCount > 0 && mPage >= mPageCount) return;
-        RecyclerView.LayoutManager manager = mBinding.recycler.getLayoutManager();
-        if (!(manager instanceof LinearLayoutManager)) return;
-        int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
+        // 这里是 leanback 的 HorizontalGridView，LayoutManager 是它自带的 GridLayoutManager，
+        // 不是 recyclerview 的 LinearLayoutManager（强转拿不到位置，之前的续拉就是卡在这），
+        // 直接取焦点所在的位置判断离末尾还有几张。
+        int last = mBinding.recycler.getSelectedPosition();
         if (last < 0 || last < mAdapter.size() - 4) return;
         mAppending = true;
         mPage++;
@@ -344,6 +345,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 if (position < 0 || position >= mAdapter.size()) return;
                 Object object = mAdapter.get(position);
                 if (object instanceof Vod) updateHero((Vod) object);
+                // 焦点走到末尾附近就续拉下一页（HorizontalGridView 的滚动监听不一定每次都回调）
+                checkLoadMore();
             }
         });
         mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
