@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 selector_check_circle：未选=白圈空心，已选=白实心圆 + 深色对勾 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item android:drawable="@drawable/shape_check_circle_on" />
+            <item
+                android:bottom="3dp"
+                android:drawable="@drawable/ic_check_dark"
+                android:left="3dp"
+                android:right="3dp"
+                android:top="3dp" />
+        </layer-list>
+    </item>
+    <item android:drawable="@drawable/shape_check_circle_empty" />
+</selector>

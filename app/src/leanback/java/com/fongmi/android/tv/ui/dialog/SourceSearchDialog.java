@@ -32,17 +32,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 5.5.6-9 首页长按卡片的「搜索」弹窗（f63 + dialog_source 一比一移植）。
+ * 5.5.6-9 首页长按卡片的「搜索」弹窗（f63 + dialog_source 一比一移植，261124 行为照搬）。
  *
- * <p>屏宽 82%、居中、不压暗背景、无窗口动画；顶部「搜索」红标 + 关键词 + 「N 个条目 · M 个站点 ·
- * a/b」，第二行站点 chips（小房子回全部站点），下面「搜索结果」红条 + 两行结果网格
- * （120×180 海报 + 左上备注 + 图下名称）。点结果只回调宿主去开详情，<b>自己不 dismiss</b>，
- * 所以进详情再返回时弹窗还在、焦点仍停在刚才那张卡上。
+ * <p>屏宽 82%、居中、不压暗背景、无窗口动画；顶部「搜索」红标 + 计数，第二行小房子 + 站点 chips，
+ * 下面「搜索结果」红条 + 单行结果网格（233×349 海报 + 左上备注胶囊 + 图下名称）。
+ *
+ * <p>交互（与 5569/261124 实测一致）：
+ * <ul>
+ * <li>chip 获得焦点即「预览」——结果立刻按该站点过滤，但焦点仍停在 chip 上，不算提交；</li>
+ * <li>焦点离开 chips 行（去小房子或去结果）时，未提交的预览回滚到上次提交的站点；</li>
+ * <li>chip 上按确定才提交：chip 变成红描边、焦点跳到结果第一张卡；</li>
+ * <li>点小房子弹出右侧整高站点面板（全选 / 全不选 / 逐站点勾选），改动会重新发起搜索；</li>
+ * <li>点弹窗外空白处即关闭；点结果进详情不 dismiss，返回后弹窗与焦点都还原。</li>
+ * </ul>
  */
 public class SourceSearchDialog {
 
     public interface Listener {
         void onItemClick(Vod item);
+
+        /** 站点面板里勾选变化：宿主拿新的可用站点列表重新发起搜索。 */
+        void onSitesChanged(List<Site> sites);
     }
 
     private final Context context;
@@ -54,7 +64,10 @@ public class SourceSearchDialog {
     private Dialog dialog;
     private Listener listener;
     private String keyword = "";
+    /** 当前正在展示的结果过滤（含 chip 焦点预览）。 */
     private String siteFilter = "";
+    /** 已提交的过滤（chip 按确定才改），看 chip 的红描边看这个。 */
+    private String committedFilter = "";
     private HorizontalGridView recycler;
     private HorizontalGridView siteRecycler;
     private TextView keywordView;
@@ -71,6 +84,13 @@ public class SourceSearchDialog {
     private boolean firstFocused;
     private Runnable dismissCallback;
     private Runnable backCallback;
+    private boolean suppressDismiss;
+    private final Runnable rollback = () -> {
+        if (siteRecycler != null && siteRecycler.hasFocus()) return;
+        if (TextUtils.equals(siteFilter, committedFilter)) return;
+        siteFilter = committedFilter;
+        rebuildResults(false);
+    };
 
     private SourceSearchDialog(Context context) {
         this.context = context;
@@ -88,13 +108,22 @@ public class SourceSearchDialog {
         return this;
     }
 
+    /** 传进来的应是「可搜索」的站点全集；面板里勾掉的站点自动从 chips 行消失。 */
     public SourceSearchDialog sites(List<Site> sites) {
         this.sites.clear();
         if (sites != null) this.sites.addAll(sites);
-        // 默认不过滤，显示全部站点的结果（5569 打开时就是 224 条全部）
-        this.siteFilter = "";
         rebuildSites();
         return this;
+    }
+
+    public SourceSearchDialog filter(String filter) {
+        this.committedFilter = filter == null ? "" : filter;
+        this.siteFilter = this.committedFilter;
+        return this;
+    }
+
+    public String filter() {
+        return committedFilter;
     }
 
     public SourceSearchDialog listener(Listener listener) {
@@ -106,20 +135,20 @@ public class SourceSearchDialog {
         dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(R.layout.dialog_source);
-        dialog.setCanceledOnTouchOutside(false);
+        // 261124：点弹窗外空白处直接关掉
+        dialog.setCanceledOnTouchOutside(true);
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            // 5569 的弹窗也不压暗、无动画
+            // 5569 的弹窗不压暗、无动画
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setWindowAnimations(0);
             window.setGravity(Gravity.CENTER);
             DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-            // 261124 f63 的真实算法：宽 = 屏宽 0.82；高 = min(360dp, 屏高dp * 0.65)，再换算成 px
+            // 261124 f63 的真实算法：宽 = 屏宽 0.82；高 = min(360dp, 屏高dp * 0.65)
             int width = Math.round(metrics.widthPixels * 0.82f);
             int heightDp = Math.min(360, Math.round(metrics.heightPixels / metrics.density * 0.65f));
-            int height = ResUtil.dp2px(heightDp);
-            window.setLayout(width, height);
+            window.setLayout(width, ResUtil.dp2px(heightDp));
         }
         badge = dialog.findViewById(R.id.sourceBadge);
         keywordView = dialog.findViewById(R.id.sourceKeyword);
@@ -135,8 +164,7 @@ public class SourceSearchDialog {
         badge.setText(R.string.source_search_badge);
         keywordView.setVisibility(View.GONE);
 
-        // 261124 f63.b0()：结果区只有 1 行（不设 setNumRows，默认 1 行），行高 WRAP_CONTENT、
-        // 间距 16dp、无 item 动画、focus 定位 0，横向滚动
+        // 261124 f63.b0()：结果区只有 1 行、行高 WRAP_CONTENT、间距 16dp、无 item 动画
         recycler.setNumRows(1);
         recycler.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         recycler.setHorizontalSpacing(ResUtil.dp2px(16));
@@ -156,16 +184,17 @@ public class SourceSearchDialog {
         siteRecycler.setClipToPadding(false);
         siteRecycler.setAdapter(new ItemBridgeAdapter(siteAdapter));
 
-        homeBtn.setOnClickListener(v -> {
-            siteFilter = "";
-            rebuildSites();
-            rebuildResults();
-            recycler.requestFocus();
-        });
+        // 小房子 = 站点面板（261124 f63 的 A0.j + rw2）
+        homeBtn.setOnClickListener(v -> showSitePanel());
 
         rebuildSites();
+        rebuildResults(false);
         updateProgress();
         dialog.setOnDismissListener(d -> {
+            if (suppressDismiss) {
+                suppressDismiss = false;
+                return;
+            }
             if (dismissCallback != null) dismissCallback.run();
         });
         dialog.setOnKeyListener((d, keyCode, event) -> {
@@ -177,6 +206,8 @@ public class SourceSearchDialog {
             return false;
         });
         dialog.show();
+        // 打开时焦点落在第一枚 chip 上（此时即按该站点预览，与参考版一致）
+        focusFirstChip();
     }
 
     public String keyword() {
@@ -213,7 +244,10 @@ public class SourceSearchDialog {
     }
 
     public void dismiss() {
-        if (dialog != null) dialog.dismiss();
+        if (dialog != null) {
+            suppressDismiss = true;
+            dialog.dismiss();
+        }
         dialog = null;
     }
 
@@ -222,10 +256,7 @@ public class SourceSearchDialog {
         all.addAll(items);
         if (recycler == null) return;
         // 增量追加，避免每来一批就 clear 重建（重建会让海报闪一下、焦点跳）
-        for (Vod vod : items) {
-            if (TextUtils.isEmpty(siteFilter) || TextUtils.equals(siteFilter, vod.getSiteKey())) resultAdapter.add(vod);
-        }
-        if (!firstFocused && resultAdapter.size() > 0) focusFirst();
+        for (Vod vod : items) if (match(vod)) resultAdapter.add(vod);
         updateProgress();
     }
 
@@ -236,45 +267,75 @@ public class SourceSearchDialog {
         updateProgress();
     }
 
+    /** 站点集合变了要重搜：把结果与进度清空（宿主的静态快照也一起清）。 */
+    public void restart() {
+        all.clear();
+        if (resultAdapter != null) resultAdapter.clear();
+        firstFocused = false;
+        progressCurrent = 0;
+        progressTotal = 0;
+        finished = false;
+        updateProgress();
+        updateEmpty();
+    }
+
+    private boolean match(Vod vod) {
+        return TextUtils.isEmpty(siteFilter) || TextUtils.equals(siteFilter, vod.getSiteKey());
+    }
+
+    private List<Site> enabledSites() {
+        List<Site> list = new ArrayList<>();
+        for (Site site : sites) if (SearchSiteDialog.isEnabled(site.getKey())) list.add(site);
+        return list;
+    }
+
     private void rebuildSites() {
         if (siteAdapter == null) return;
         siteAdapter.clear();
-        for (Site site : sites) siteAdapter.add(site);
+        List<Site> enabled = enabledSites();
+        for (Site site : enabled) siteAdapter.add(site);
+        // 当前过滤的站点被勾掉后就回到「全部」
+        if (!TextUtils.isEmpty(siteFilter) && findKey(siteFilter) == null) {
+            siteFilter = "";
+            committedFilter = "";
+        }
         if (siteLayout != null) siteLayout.setVisibility(sites.isEmpty() ? View.INVISIBLE : View.VISIBLE);
     }
 
-    /** 结果按当前站点过滤后重画（f63 里站点 chips 就是切结果集）。 */
-    private void rebuildResults() {
+    private Site findKey(String key) {
+        for (Site site : enabledSites()) if (TextUtils.equals(site.getKey(), key)) return site;
+        return null;
+    }
+
+    /** 结果按当前站点过滤后重画；onlyCommit 时把焦点送到第一张卡。 */
+    private void rebuildResults(boolean commit) {
         if (recycler == null) return;
-        int selected = recycler.getSelectedPosition();
-        boolean hasFocus = recycler.hasFocus();
         resultAdapter.clear();
-        for (Vod vod : all) {
-            if (TextUtils.isEmpty(siteFilter) || TextUtils.equals(siteFilter, vod.getSiteKey())) resultAdapter.add(vod);
-        }
-        int size = resultAdapter.size();
+        for (Vod vod : all) if (match(vod)) resultAdapter.add(vod);
+        final int size = resultAdapter.size();
         if (size > 0) {
             recycler.post(() -> {
-                recycler.setSelectedPosition(selected < size ? selected : 0);
-                if (hasFocus || firstFocused) recycler.requestFocus();
-            });
-            if (!firstFocused) {
-                firstFocused = true;
-                recycler.post(() -> {
+                if (commit) {
                     recycler.setSelectedPosition(0);
                     recycler.requestFocus();
-                });
-            }
+                } else {
+                    int sel = recycler.getSelectedPosition();
+                    recycler.setSelectedPosition(Math.min(Math.max(0, sel), size - 1));
+                }
+            });
         }
         updateEmpty();
     }
 
-    private void focusFirst() {
-        if (firstFocused || recycler == null || resultAdapter.size() == 0) return;
-        firstFocused = true;
-        recycler.post(() -> {
-            recycler.setSelectedPosition(0);
-            recycler.requestFocus();
+    private void focusFirstChip() {
+        if (siteRecycler == null) return;
+        siteRecycler.post(() -> {
+            if (siteAdapter.size() > 0) {
+                siteRecycler.setSelectedPosition(0);
+                siteRecycler.requestFocus();
+            } else {
+                homeBtn.requestFocus();
+            }
         });
     }
 
@@ -287,10 +348,25 @@ public class SourceSearchDialog {
 
     private void updateProgress() {
         if (recycler == null) return;
-        String count = context.getString(R.string.source_search_count, all.size(), sites.size(), progressCurrent, progressTotal);
+        String count = context.getString(R.string.source_search_count, all.size(), enabledSites().size(), progressCurrent, progressTotal);
         resultCount.setText(count);
         progress.setVisibility(finished || resultAdapter.size() > 0 ? View.GONE : View.VISIBLE);
         updateEmpty();
+    }
+
+    private void showSitePanel() {
+        if (sites.isEmpty()) return;
+        final boolean[] changed = {false};
+        SearchSiteDialog.create(context).sites(sites).listener(() -> {
+            changed[0] = true;
+            rebuildSites();
+            rebuildResults(false);
+            updateProgress();
+        }).onDismiss(() -> {
+            // 面板关掉才真的重搜一次（面板里连续勾选不逐次打网络）
+            if (changed[0] && listener != null) listener.onSitesChanged(enabledSites());
+            if (homeBtn != null) homeBtn.requestFocus();
+        }).show();
     }
 
     /** 261124 q01.O(rect) + q01.v()：7 列，宽 =（屏宽 - 48dp - 6*16dp）/ 7。 */
@@ -334,7 +410,7 @@ public class SourceSearchDialog {
             binding.remark.setText(remarks);
             binding.remark.setVisibility(TextUtils.isEmpty(remarks) ? View.GONE : View.VISIBLE);
             // 261124 q01.O(Style.rect())：宽 =（屏宽 - 48dp - (列数-1)*16dp）/ 列数，高 = 宽*1.5
-            // 1920 屏、7 列 → 233×349px（与参考截图逐像素一致），名字最大宽度同卡宽
+            // 1920 屏、7 列 → 233×349px；名字、备注胶囊都不超出卡宽
             int cardW = cardWidth();
             int cardH = (int) (cardW * 1.5f);
             ViewGroup.LayoutParams imageParams = binding.image.getLayoutParams();
@@ -344,10 +420,16 @@ public class SourceSearchDialog {
                 binding.image.setLayoutParams(imageParams);
             }
             if (binding.name.getMaxWidth() != cardW) binding.name.setMaxWidth(cardW);
+            binding.remark.setMaxWidth(Math.max(0, cardW - ResUtil.dp2px(8)));
             ImgUtil.load(vod.getName(), vod.getPic(), binding.image, true);
-            // 5569 参考图里对焦卡与邻卡等宽、图下名称同基线，所以结果卡不做 1.08 放大
+
+            // 261124 pr3.i(recycler, 1.08f)：对焦卡放大 1.08（中心为轴 / 150ms）
+            View root = binding.getRoot();
+            scale(root, root.hasFocus() ? 1.08f : 1f, false);
+            root.setOnFocusChangeListener((v, hasFocus) -> scale(v, hasFocus ? 1.08f : 1f, true));
+
             // 关键：不 dismiss，进详情返回后弹窗和焦点都保留（261124 f63.j(Vod) 的做法）
-            binding.getRoot().setOnClickListener(v -> {
+            root.setOnClickListener(v -> {
                 if (listener != null) listener.onItemClick(vod);
             });
         }
@@ -355,7 +437,10 @@ public class SourceSearchDialog {
         @Override
         public void onUnbindViewHolder(@NonNull ViewHolder holder) {
             ItemSourceSearchBinding binding = (ItemSourceSearchBinding) holder.view.getTag();
-            if (binding != null) binding.image.setImageDrawable(null);
+            if (binding != null) {
+                binding.image.setImageDrawable(null);
+                binding.getRoot().setOnFocusChangeListener(null);
+            }
         }
     }
 
@@ -372,22 +457,40 @@ public class SourceSearchDialog {
             Site site = (Site) object;
             TextView chip = (TextView) holder.view;
             chip.setText(site.getName());
-            boolean selected = TextUtils.equals(site.getKey(), siteFilter);
-            chip.setSelected(selected);
-            // 261124 f33：chip 放大到 1.08（5569 实测：对焦的 chip 从 52 长到 56，被选中的也一样）
-            boolean big = selected;
+            // 提交过的 chip 才显示红描边（对焦中显示实心红，由 selector 的 focused 态决定）
+            chip.setSelected(TextUtils.equals(site.getKey(), committedFilter));
+            // 261124 f33 / pr3.i(recycler, 1.08f)：chip 对焦放大 1.08
+            boolean big = chip.hasFocus() || chip.isSelected();
             scale(chip, big ? 1.08f : 1f, false);
-            chip.setOnFocusChangeListener((v, hasFocus) -> scale(v, hasFocus || v.isSelected() ? 1.08f : 1f, true));
-            chip.setOnClickListener(v -> {
-                siteFilter = site.getKey();
-                rebuildSites();
-                rebuildResults();
-                recycler.requestFocus();
+            chip.setOnFocusChangeListener((v, hasFocus) -> {
+                scale(v, hasFocus || v.isSelected() ? 1.08f : 1f, true);
+                if (hasFocus) {
+                    // 焦点即预览：结果立刻按该站点过滤，焦点不动
+                    if (!TextUtils.equals(siteFilter, site.getKey())) {
+                        siteFilter = site.getKey();
+                        rebuildResults(false);
+                    }
+                } else {
+                    // 离开 chips 行则回滚到已提交的站点
+                    siteRecycler.removeCallbacks(rollback);
+                    siteRecycler.postDelayed(rollback, 60);
+                }
             });
+            // 按确定才提交，并把焦点送到结果第一张卡
+            chip.setOnClickListener(v -> commit(site.getKey()));
         }
 
         @Override
         public void onUnbindViewHolder(@NonNull ViewHolder holder) {
+            holder.view.setOnFocusChangeListener(null);
         }
+    }
+
+    private void commit(String key) {
+        siteFilter = key == null ? "" : key;
+        committedFilter = siteFilter;
+        rebuildResults(true);
+        // chips 重新绑定一次，让「已提交」的描边态立刻反映出来
+        if (siteAdapter != null) siteAdapter.notifyArrayItemRangeChanged(0, siteAdapter.size());
     }
 }

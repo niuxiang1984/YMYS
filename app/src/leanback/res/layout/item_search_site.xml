@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 adapter_search_site：39dp 行 + 14sp 站点名 + 20dp 勾选圆圈 -->
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="fill_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/searchSiteItem"
+        android:layout_width="fill_parent"
+        android:layout_height="39dp"
+        android:background="@drawable/selector_site_item_background"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:weightSum="94">
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="fill_parent"
+            android:layout_weight="14" />
+
+        <TextView
+            android:id="@+id/searchSiteText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="60"
+            android:duplicateParentState="true"
+            android:ellipsize="marquee"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:textColor="@color/selector_site_item_text"
+            android:textSize="14sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="fill_parent"
+            android:layout_weight="8" />
+
+        <FrameLayout
+            android:layout_width="24dp"
+            android:layout_height="fill_parent"
+            android:duplicateParentState="true">
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/searchSiteCheck"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:background="@drawable/selector_check_circle"
+                android:duplicateParentState="true" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="fill_parent"
+            android:layout_weight="12" />
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+    <View
+        android:layout_width="fill_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/shape_line_tapered" />
+</androidx.appcompat.widget.LinearLayoutCompat>

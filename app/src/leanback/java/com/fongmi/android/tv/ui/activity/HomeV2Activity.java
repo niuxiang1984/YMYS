@@ -125,6 +125,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private static int sSourceTotal;
     private static boolean sSourceFinished;
     private static int sSourceSelected;
+    private static String sSourceFilter = "";
 
     @Override
     protected ViewBinding getBinding() {
@@ -158,12 +159,35 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         }
         List<Site> sites = new ArrayList<>();
         for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
-        mSourceDialog = SourceSearchDialog.create(this).keyword(sSourceKeyword).sites(sites)
-                .listener(this::openSourceDetail).onBack(() -> sSourceVisible = false);
+        mSourceDialog = SourceSearchDialog.create(this).keyword(sSourceKeyword).sites(sites).filter(sSourceFilter)
+                .listener(sourceListener()).onBack(() -> sSourceVisible = false).onDismiss(() -> sSourceVisible = false);
         mSourceDialog.show();
         mSourceDialog.addAll(sSourceResults);
         mSourceDialog.setProgress(sSourceCurrent, sSourceTotal, sSourceFinished);
         mSourceDialog.select(sSourceSelected);
+    }
+
+    /**
+     * 搜索弹窗回调：点结果是进详情；站点面板勾选变化则按新的站点集合重搜一遍。
+     */
+    private SourceSearchDialog.Listener sourceListener() {
+        return new SourceSearchDialog.Listener() {
+            @Override
+            public void onItemClick(Vod item) {
+                openSourceDetail(item);
+            }
+
+            @Override
+            public void onSitesChanged(List<Site> enabled) {
+                if (enabled == null || enabled.isEmpty()) return;
+                sSourceResults.clear();
+                sSourceCurrent = 0;
+                sSourceTotal = 0;
+                sSourceFinished = false;
+                if (mSourceDialog != null) mSourceDialog.restart();
+                if (!TextUtils.isEmpty(sSourceKeyword)) mViewModel.searchContent(enabled, sSourceKeyword, true);
+            }
+        };
     }
 
     @Override
@@ -894,8 +918,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         sSourceTotal = 0;
         sSourceFinished = false;
         sSourceSelected = 0;
-        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).sites(sites)
-                .listener(this::openSourceDetail).onBack(() -> sSourceVisible = false);
+        sSourceFilter = "";
+        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).sites(sites).filter(sSourceFilter)
+                .listener(sourceListener()).onBack(() -> sSourceVisible = false).onDismiss(() -> sSourceVisible = false);
         mSourceDialog.show();
         if (sites.isEmpty()) return;
         mViewModel.searchContent(sites, keyword, true);
@@ -906,6 +931,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         // 记住焦点停在哪张，先把弹窗收起（MuMu 会重建首页，留着也看不到），回来时按快照原样还回去
         if (mSourceDialog != null) {
             sSourceSelected = mSourceDialog.selected();
+            sSourceFilter = mSourceDialog.filter();
             mSourceDialog.dismiss();
         }
         // 结果是其它站点的条目，key/id 取它自己的，别用当前首页站点
