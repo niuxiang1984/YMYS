@@ -49,4 +49,9 @@
     <string name="dialog_delete_history">All history records will be removed.</string>
     <string name="filter_reset">Filters cleared</string>
     <string name="home_site">Site</string>
+    <!-- 换源弹窗（5.5.6-9 首页长按卡片） -->
+    <string name="play_change">换源</string>
+    <string name="play_change_result">搜索结果</string>
+    <string name="play_change_empty">未找到相关资源</string>
+    <string name="home_tmdb_tag">TMDB</string>
 </resources>

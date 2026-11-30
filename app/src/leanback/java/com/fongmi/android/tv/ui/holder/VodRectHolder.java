@@ -46,6 +46,8 @@ public class VodRectHolder extends BaseVodHolder {
         binding.year.setVisibility(badge != 0 ? badge : item.getYearVisible());
         binding.remark.setVisibility(badge != 0 ? badge : item.getRemarkVisible());
         binding.name.setVisibility(item.getNameVisible());
+        // TMDB 角标：手动选过候选 / 条目自带 tmdb 数据才亮（261124 首页卡片就是这个样子）
+        binding.tmdbTag.setVisibility(item.isTmdbMatched() ? android.view.View.VISIBLE : android.view.View.GONE);
         binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
         binding.getRoot().setOnLongClickListener(v -> listener.onLongClick(item));
         // 海报一律铺满卡片（centerCrop），不留黑边

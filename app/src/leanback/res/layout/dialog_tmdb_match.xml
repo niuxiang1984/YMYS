@@ -79,7 +79,7 @@
                     android:layout_width="32dip"
                     android:layout_height="32dip"
                     android:layout_marginStart="6dip"
-                    android:background="@drawable/shape_tmdb_season"
+                    android:background="@drawable/selector_tmdb_season"
                     android:focusable="true"
                     android:focusableInTouchMode="true"
                     android:gravity="center"

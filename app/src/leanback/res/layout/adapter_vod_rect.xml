@@ -22,6 +22,24 @@
             android:background="?attr/colorSurfaceContainer"
             app:shapeAppearanceOverlay="@style/Vod.Card" />
 
+        <!-- 261124 首页卡片左下/右下的小 “TMDB” 角标：手动选过候选或条目自带 tmdb 才显示 -->
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/tmdbTag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|bottom"
+            android:layout_margin="4dp"
+            android:background="@drawable/bg_tmdb_tag"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="1dp"
+            android:text="@string/home_tmdb_tag"
+            android:textColor="@color/white"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
     </FrameLayout>
 
     <com.google.android.material.textview.MaterialTextView

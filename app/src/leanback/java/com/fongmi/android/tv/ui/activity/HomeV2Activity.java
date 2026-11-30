@@ -39,6 +39,8 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.model.SearchProgress;
+import com.fongmi.android.tv.ui.dialog.SourceSearchDialog;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.bean.Vod;
@@ -83,6 +85,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private static final long POSTER_CARD_DELAY = 260;
     private ActivityHomeV2Binding mBinding;
     private SiteViewModel mViewModel;
+    private SourceSearchDialog mSourceDialog;
     private ArrayObjectAdapter mAdapter;
     private TypeAdapter mTypeAdapter;
     private NavMenuAdapter mNavMenu;
@@ -359,6 +362,19 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.getResult().observe(this, this::onResult);
+        // 长按卡片弹出的换源弹窗：跨站点搜索结果 + 进度
+        mViewModel.getSearch().observe(this, this::onSearchResult);
+        mViewModel.getSearchProgress().observe(this, this::onSearchProgress);
+    }
+
+    private void onSearchResult(Result result) {
+        if (mSourceDialog == null || result == null || !mSourceDialog.isShowing()) return;
+        mSourceDialog.addAll(result.getList());
+    }
+
+    private void onSearchProgress(SearchProgress progress) {
+        if (mSourceDialog == null || progress == null || !mSourceDialog.isShowing()) return;
+        mSourceDialog.setProgress(progress.current(), progress.total(), progress.finished());
     }
 
     private void loadConfig() {
@@ -722,8 +738,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void showPosterCard(Vod vod, String tmdbPoster) {
-        // 站点列表的 pic 常常是空的，这时用 TMDB 的竖版海报兜底
-        String pic = TextUtils.isEmpty(vod.getPic()) ? tmdbPoster : vod.getPic();
+        // 261124 的小卡片就是 TMDB 那张竖版海报：手动匹配换了候选 / TMDB 命中后要跟着换，
+        // 只有 TMDB 还没回来（tmdbPoster 空）时才退回站点 pic
+        String pic = TextUtils.isEmpty(tmdbPoster) ? vod.getPic() : tmdbPoster;
         if (TextUtils.isEmpty(pic)) {
             mBinding.posterCard.setVisibility(View.GONE);
             return;
@@ -805,8 +822,32 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     @Override
     public boolean onLongClick(Vod item) {
         if (item == null || item.isAction()) return false;
-        CollectActivity.start(this, item.getName());
+        openSourceSearch(item);
         return true;
+    }
+
+    /**
+     * 5569：长按首页卡片弹出「换源」弹窗，跨站点搜同名资源；弹窗里选中结果直接进详情，
+     * 返回后弹窗仍在、焦点留在刚才那张卡上（弹窗自己不 dismiss）。
+     */
+    private void openSourceSearch(Vod item) {
+        if (isFinishing()) return;
+        String keyword = item.getName();
+        if (mSourceDialog != null) mSourceDialog.dismiss();
+        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).listener(this::openSourceDetail);
+        mSourceDialog.show();
+        List<Site> sites = new ArrayList<>();
+        for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
+        if (sites.isEmpty()) return;
+        mViewModel.searchContent(sites, keyword, true);
+    }
+
+    private void openSourceDetail(Vod item) {
+        if (item == null || isFinishing()) return;
+        // 结果是其它站点的条目，key/id 取它自己的，别用当前首页站点
+        String key = TextUtils.isEmpty(item.getSiteKey()) ? homeKey() : item.getSiteKey();
+        String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
+        VideoActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
     }
 
     @Override
@@ -843,6 +884,12 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
             if (v == null || tmdb == null) return;
             mManualMatches.put(v.getName(), tmdb);
+            // 261124：选了别的候选，首页这张小卡片的竖海报也要跟着换成 TMDB 那张，并亮 TMDB 角标
+            v.setTmdbMatched(true);
+            String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());
+            if (!TextUtils.isEmpty(cardPoster)) v.setPic(cardPoster);
+            int cardIndex = mAdapter.indexOf(v);
+            if (cardIndex >= 0) mAdapter.notifyItemRangeChanged(cardIndex, 1);
             mHeroKey = v.getName() + "|" + v.getId();
             String key = mHeroKey;
             // 点中候选后立刻把这张卡自带的横版剧照铺上，detail（logo/简介/评分）回来再整体刷新，

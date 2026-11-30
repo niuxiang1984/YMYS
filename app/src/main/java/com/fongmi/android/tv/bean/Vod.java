@@ -72,6 +72,8 @@ public class Vod implements Parcelable, Diffable<Vod> {
     private String action;
     @SerializedName("tmdb")
     private TmdbSourcePayload tmdb;
+    /** 首页手动选过 TMDB 候选（只用于卡片上的 TMDB 角标，不参与序列化）。 */
+    private transient boolean tmdbMatched;
     @SerializedName("cate")
     private Cate cate;
     @SerializedName("style")
@@ -239,6 +241,14 @@ public class Vod implements Parcelable, Diffable<Vod> {
 
     public void setTmdb(TmdbSourcePayload tmdb) {
         this.tmdb = tmdb;
+    }
+
+    public boolean isTmdbMatched() {
+        return tmdbMatched || tmdb != null;
+    }
+
+    public void setTmdbMatched(boolean tmdbMatched) {
+        this.tmdbMatched = tmdbMatched;
     }
 
     public Cate getCate() {
