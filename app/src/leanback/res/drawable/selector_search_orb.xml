@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 搜索圆钮（放大镜）：常态主题蓝圆底 + 白色放大镜，聚焦/按下主题红圆底。
-     原先常态是全透明圆圈，在深色模糊壁纸上根本看不见「放大镜」按钮，改成实心蓝圆后常显。 -->
+<!-- 搜索圆钮（放大镜）：常态与键盘键同款灰底（black_20 + 4dp 圆角），
+     聚焦/按下与键盘键同款红色渐变实心（shape_keyboard_focused_red）。 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <item android:state_focused="true">
-        <shape android:shape="oval">
-            <solid android:color="@color/search_input_ring" />
-        </shape>
-    </item>
+    <item android:drawable="@drawable/shape_keyboard_focused_red" android:state_focused="true" />
 
-    <item android:state_pressed="true">
-        <shape android:shape="oval">
-            <solid android:color="@color/search_input_ring" />
-        </shape>
-    </item>
+    <item android:drawable="@drawable/shape_keyboard_focused_red" android:state_pressed="true" />
 
-    <item android:drawable="@drawable/shape_mic_orb" />
+    <item android:drawable="@drawable/shape_keyboard_normal" />
 
 </selector>

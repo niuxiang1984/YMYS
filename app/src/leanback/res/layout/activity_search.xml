@@ -86,7 +86,7 @@
                         android:singleLine="true"
                         android:textColor="@color/white"
                         android:textColorHint="@color/white"
-                        android:textSize="16sp" />
+                        android:textSize="14sp" />
 
                     <ImageView
                         android:id="@+id/mic"
@@ -169,18 +169,19 @@
 
                         </androidx.appcompat.widget.LinearLayoutCompat>
 
-                        <!-- 历史最多两行，超出在行内滚动 -->
+                        <!-- 历史区高度跟着内容走（词条 26dp + 上下 6dp 外边距 = 38dp 一行），
+                             上限由代码给到 3 行，避免只有 1–2 条时留大片空白 -->
                         <FrameLayout
                             android:id="@+id/recordFrame"
                             android:layout_width="match_parent"
-                            android:layout_height="81dp"
+                            android:layout_height="wrap_content"
                             android:clipChildren="false"
                             android:clipToPadding="false">
 
                             <com.fongmi.android.tv.ui.custom.MaxHeightRecyclerView
                                 android:id="@+id/recordRecycler"
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:nextFocusLeft="@id/keyboard"
                                 android:clipChildren="false"
                                 android:clipToPadding="false"
@@ -216,18 +217,18 @@
 
                     </androidx.appcompat.widget.LinearLayoutCompat>
 
-                    <!-- 建议最多三行，超出在行内滚动 -->
+                    <!-- 建议区同样自适应，最多三行 -->
                     <FrameLayout
                         android:id="@+id/wordFrame"
                         android:layout_width="match_parent"
-                        android:layout_height="81dp"
+                        android:layout_height="wrap_content"
                         android:clipChildren="false"
                         android:clipToPadding="false">
 
                         <com.fongmi.android.tv.ui.custom.MaxHeightRecyclerView
                             android:id="@+id/wordRecycler"
                             android:layout_width="match_parent"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:nextFocusLeft="@id/keyboard"
                             android:clipChildren="false"
                             android:clipToPadding="false"
