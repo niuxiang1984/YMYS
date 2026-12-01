@@ -212,7 +212,8 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             binding.name.setText(item.getName());
             binding.site.setText(item.getSiteName());
             binding.remark.setText(item.getRemarks());
-            binding.site.setVisibility(item.getSiteVisible());
+            // 261124 搜索网格卡片只有备注角标，站点由上方 chips 承担
+            binding.site.setVisibility(android.view.View.GONE);
             binding.remark.setVisibility(item.getRemarkVisible());
             binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
             binding.getRoot().setOnKeyListener((v, keyCode, event) -> listener.onItemKey(getBindingAdapterPosition(), keyCode, event));

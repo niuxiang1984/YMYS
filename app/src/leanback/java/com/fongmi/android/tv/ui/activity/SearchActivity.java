@@ -9,6 +9,7 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -18,6 +19,8 @@ import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -25,18 +28,26 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.bean.Word;
 import com.fongmi.android.tv.databinding.ActivitySearchBinding;
+import com.fongmi.android.tv.databinding.AdapterSearchSiteBinding;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.model.SearchProgress;
+import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.SiteGroupOrderStore;
+import com.fongmi.android.tv.setting.SiteHealthStore;
 import com.fongmi.android.tv.ui.adapter.HotWordAdapter;
 import com.fongmi.android.tv.ui.adapter.RecordAdapter;
+import com.fongmi.android.tv.ui.adapter.SearchAdapter;
 import com.fongmi.android.tv.ui.adapter.WordAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomKeyboard;
 import com.fongmi.android.tv.ui.custom.CustomTextListener;
+import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
@@ -51,6 +62,7 @@ import com.google.common.net.HttpHeaders;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -72,6 +84,18 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private String mScopeGroup = "";
     private boolean mCurrentSite;
     private int mSuggestSeq;
+
+    // 结果内嵌区（261124 resultSection）
+    private SiteViewModel mViewModel;
+    private SearchAdapter mResultAdapter;
+    private ChipAdapter mChipAdapter;
+    private final List<Vod> mAllVods = new ArrayList<>();
+    private final List<Chip> mChips = new ArrayList<>();
+    private final Map<String, Integer> mSiteCounts = new LinkedHashMap<>();
+    private final Map<String, List<Vod>> mSiteVods = new LinkedHashMap<>();
+    private String mChipKey = "all";
+    private boolean mResultShown;
+    private boolean mResultDone;
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SearchActivity.class));
@@ -150,6 +174,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mCurrentSite = !TextUtils.isEmpty(getSiteKey());
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
+        setResultView();
         checkKeyword();
         onSearch();
     }
@@ -168,14 +193,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         });
         // 261124：输入框常态无框、聚焦时 1dp 红框（CustomSearchView 的 isFocused() 恒 true，不能用 state 选择器）
         mBinding.keyword.setOnFocusChangeListener((v, hasFocus) -> mBinding.keyword.setBackgroundResource(hasFocus ? R.drawable.shape_search_input_focused : R.drawable.shape_search_input_normal));
-        mBinding.mic.setOnClickListener(v -> mBinding.mic.start());
-        mBinding.mic.setListener(this, new CustomTextListener() {
-            @Override
-            public void onResults(String result) {
-                if (!result.isEmpty()) setKeyword(result);
-                mBinding.keyword.requestFocus();
-            }
-        });
+        mBinding.mic.setOnClickListener(v -> onSearch());
     }
 
     private void setRecyclerView() {
@@ -321,7 +339,213 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         String keyword = mBinding.keyword.getText().toString().trim();
         App.post(() -> mRecordAdapter.add(keyword), 250);
         Util.hideKeyboard(mBinding.keyword);
-        CollectActivity.start(this, keyword, getSearchSiteKey(), mScopeGroup, getPic(), getWallPic());
+        showResult(keyword);
+    }
+
+    private void setResultView() {
+        mResultAdapter = new SearchAdapter(new SearchAdapter.OnClickListener() {
+            @Override
+            public void onItemClick(Vod item) {
+                openVod(item);
+            }
+
+            @Override
+            public boolean onItemKey(int position, int keyCode, KeyEvent event) {
+                return false;
+            }
+        }, ResUtil.dp2px(117), ResUtil.dp2px(168), false);
+        mBinding.resultRecycler.setItemAnimator(null);
+        mBinding.resultRecycler.setLayoutManager(new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false));
+        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(12));
+        mBinding.resultRecycler.setAdapter(mResultAdapter);
+        mChipAdapter = new ChipAdapter();
+        mBinding.siteRecycler.setItemAnimator(null);
+        mBinding.siteRecycler.setLayoutManager(new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false));
+        mBinding.siteRecycler.setAdapter(mChipAdapter);
+        mViewModel = new ViewModelProvider(this).get(SiteViewModel.class).init();
+        mViewModel.getSearch().observe(this, this::onSiteResult);
+        mViewModel.getSearchProgress().observe(this, this::onSearchProgress);
+    }
+
+    private void showResult(String keyword) {
+        mChipKey = "all";
+        mResultShown = true;
+        mResultDone = false;
+        mAllVods.clear();
+        mChips.clear();
+        mSiteCounts.clear();
+        mSiteVods.clear();
+        mResultAdapter.clear();
+        mChips.add(new Chip("all", getString(R.string.search_all_sites)));
+        mChipAdapter.notifyDataSetChanged();
+        mBinding.resultSection.setVisibility(View.VISIBLE);
+        mBinding.resultEmpty.setVisibility(View.GONE);
+        mBinding.resultProgress.setVisibility(View.VISIBLE);
+        mBinding.resultProgress.setText(R.string.search_loading_tips);
+        mViewModel.searchContent(getSearchSites(), keyword, false);
+    }
+
+    private void collapseResult() {
+        if (mViewModel != null) mViewModel.stopSearch();
+        mResultShown = false;
+        mResultDone = false;
+        mBinding.resultSection.setVisibility(View.GONE);
+        mBinding.keyword.requestFocus();
+        mBinding.keyword.setSelection(mBinding.keyword.length());
+    }
+
+    private List<Site> getSearchSites() {
+        String siteKey = getSearchSiteKey();
+        List<Site> sites = new ArrayList<>();
+        for (Site site : VodConfig.get().getSites()) {
+            if (!site.isSearchable()) continue;
+            if (!siteKey.isEmpty() && !site.getKey().equals(siteKey)) continue;
+            if (!mScopeGroup.isEmpty() && !site.inGroup(mScopeGroup)) continue;
+            sites.add(site);
+        }
+        if (Setting.getSearchResultSort() != 1) SiteHealthStore.sortSites(sites);
+        return sites;
+    }
+
+    private void onSiteResult(Result result) {
+        if (result == null || !mResultShown) return;
+        Vod vod = result.getVod();
+        List<Vod> list = result.getList();
+        if (vod == null || TextUtils.isEmpty(vod.getSiteKey()) || list.isEmpty()) return;
+        String key = vod.getSiteKey();
+        if (!mSiteVods.containsKey(key)) {
+            mSiteVods.put(key, new ArrayList<>());
+            mChips.add(new Chip(key, vod.getSiteName()));
+            mChipAdapter.notifyItemInserted(mChips.size() - 1);
+        }
+        mSiteVods.get(key).addAll(list);
+        mAllVods.addAll(list);
+        if ("all".equals(mChipKey) || mChipKey.equals(key)) mResultAdapter.addAll(list);
+        updateChipStates();
+        updateResultEmpty();
+    }
+
+    private void onSearchProgress(SearchProgress progress) {
+        if (progress == null || !mResultShown) return;
+        boolean done = progress.finished() || progress.total() <= 0 || progress.current() >= progress.total();
+        if (done) {
+            mResultDone = true;
+            mBinding.resultProgress.setVisibility(View.GONE);
+            updateResultEmpty();
+            return;
+        }
+        mBinding.resultProgress.setVisibility(mAllVods.isEmpty() ? View.VISIBLE : View.GONE);
+        mBinding.resultProgress.setText(getString(R.string.search_progress_tips, progress.current(), progress.total()));
+    }
+
+    private void updateResultEmpty() {
+        boolean empty = mResultAdapter.getItemCount() == 0;
+        mBinding.resultEmpty.setText(R.string.error_empty);
+        mBinding.resultEmpty.setVisibility(mResultDone && empty ? View.VISIBLE : View.GONE);
+        if (mResultDone && empty) mBinding.resultProgress.setVisibility(View.GONE);
+    }
+
+    private void selectChip(String key) {
+        if (key.equals(mChipKey)) return;
+        mChipKey = key;
+        mResultAdapter.setItems(filterVods(key), null);
+        updateChipStates();
+        updateResultEmpty();
+        if (mResultAdapter.getItemCount() > 0) mBinding.resultRecycler.post(() -> focusFirst(mBinding.resultRecycler));
+    }
+
+    private List<Vod> filterVods(String key) {
+        if ("all".equals(key)) return new ArrayList<>(mAllVods);
+        List<Vod> list = mSiteVods.get(key);
+        return list == null ? new ArrayList<>() : new ArrayList<>(list);
+    }
+
+    private void updateChipStates() {
+        for (int i = 0; i < mBinding.siteRecycler.getChildCount(); i++) {
+            View child = mBinding.siteRecycler.getChildAt(i);
+            int position = mBinding.siteRecycler.getChildAdapterPosition(child);
+            if (position >= 0 && position < mChips.size()) child.setSelected(mChips.get(position).key.equals(mChipKey));
+        }
+    }
+
+    private void openVod(Vod item) {
+        if (item.isFolder()) {
+            VodActivity.start(this, item.getSiteKey(), Result.folder(item));
+        } else {
+            String pic = item.getPic() == null || item.getPic().isEmpty() ? getPic() : item.getPic();
+            VideoActivity.collect(this, item.getSiteKey(), item.getId(), item.getName(), pic, getWallPic(), mBinding.keyword.getText().toString().trim());
+        }
+    }
+
+    private boolean focusFirstChip() {
+        View child = mBinding.siteRecycler.getChildAt(0);
+        if (child != null) {
+            child.requestFocus();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean handleChipKey(KeyEvent event, View item) {
+        if (!KeyUtil.isUpKey(event)) return false;
+        View first = mBinding.siteRecycler.getChildAt(0);
+        if (first != item) return false;
+        mBinding.keyword.requestFocus();
+        mBinding.keyword.setSelection(mBinding.keyword.length());
+        return true;
+    }
+
+    private boolean handleResultKey(KeyEvent event, View item) {
+        if (KeyUtil.isUpKey(event)) return focusFirstChip();
+        return false;
+    }
+
+    private class ChipAdapter extends RecyclerView.Adapter<ChipAdapter.Holder> {
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(AdapterSearchSiteBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder holder, int position) {
+            Chip chip = mChips.get(position);
+            holder.binding.text.setText(chip.name);
+            holder.binding.text.setSelected(chip.key.equals(mChipKey));
+            holder.binding.text.setOnClickListener(v -> selectChip(chip.key));
+            holder.binding.text.setOnKeyListener((v, keyCode, event) -> {
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return focusFirst(mBinding.resultRecycler);
+                return false;
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return mChips.size();
+        }
+
+        class Holder extends RecyclerView.ViewHolder {
+
+            private final AdapterSearchSiteBinding binding;
+
+            Holder(AdapterSearchSiteBinding binding) {
+                super(binding.getRoot());
+                this.binding = binding;
+            }
+        }
+    }
+
+    private static class Chip {
+
+        private final String key;
+        private final String name;
+
+        private Chip(String key, String name) {
+            this.key = key;
+            this.name = name;
+        }
     }
 
     private String getSearchSiteKey() {
@@ -380,6 +604,10 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) showDialog();
+        if (mResultShown && event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
+            collapseResult();
+            return true;
+        }
         if (KeyUtil.isActionDown(event) && findFocus(event)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -391,10 +619,14 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         View inKeyboard = mBinding.keyboard.findContainingItemView(current);
         View inWord = mBinding.wordRecycler.findContainingItemView(current);
         View inRecord = mBinding.recordRecycler.findContainingItemView(current);
+        View inChip = mBinding.siteRecycler.findContainingItemView(current);
+        View inResult = mBinding.resultRecycler.findContainingItemView(current);
         RecyclerView inHot = findHotRecycler(current);
         if (inKeyboard != null) return handleKeyboardKey(event, inKeyboard);
         if (inRecord != null) return handleRecordKey(event, inRecord);
         if (inWord != null) return handleWordKey(event, inWord);
+        if (inChip != null) return handleChipKey(event, inChip);
+        if (inResult != null) return handleResultKey(event, inResult);
         if (inHot != null) return handleHotWordKey(event, inHot, inHot.findContainingItemView(current));
         return false;
     }
@@ -448,6 +680,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private boolean handleKeywordKey(KeyEvent event) {
+        if (mResultShown && KeyUtil.isDownKey(event)) return focusFirstChip();
         if (!KeyUtil.isRightKey(event)) return false;
         if (mBinding.keyword.getSelectionEnd() < mBinding.keyword.getText().length()) return false;
         mBinding.mic.requestFocus();
@@ -581,12 +814,15 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     protected void onResume() {
         super.onResume();
         mBinding.mic.setFocusable(true);
-        mBinding.keyword.requestFocus();
+        if (mResultShown) {
+            if (!focusFirst(mBinding.resultRecycler)) focusFirstChip();
+        } else {
+            mBinding.keyword.requestFocus();
+        }
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        mBinding.mic.destroy();
     }
 }

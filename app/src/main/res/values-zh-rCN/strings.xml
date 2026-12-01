@@ -3162,6 +3162,9 @@
 <string name="player_preload_next">预载下一集</string>
     <string name="player_preload_decoder">解码预热</string>
     <string name="player_preload_next_notice">下一集提示</string>
+    <string name="search_all_sites">全部</string>
+    <string name="search_loading_tips">搜索中…</string>
+    <string name="search_progress_tips">搜索中 %1$d/%2$d</string>
 </resources>
 
 
