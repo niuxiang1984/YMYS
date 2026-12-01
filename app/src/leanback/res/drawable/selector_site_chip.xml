@@ -1,31 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 selector_site_item_background：focused = 红实心胶囊（文字黑白反转）
+     selected = 红描边胶囊（焦点已经移到结果卡）；默认 = 半透明白胶囊 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <item android:state_selected="true">
-        <shape android:shape="rectangle">
-            <corners android:radius="4dp" />
-            <solid android:color="@color/black_20" />
-            <stroke
-                android:width="1.5dp"
-                android:color="@color/search_input_ring" />
-        </shape>
+    <item android:state_focused="true">
+        <inset
+            android:insetLeft="2dp"
+            android:insetRight="2dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="28dp" />
+                <solid android:color="@color/search_input_ring" />
+            </shape>
+        </inset>
     </item>
 
-    <item android:state_focused="true">
-        <shape android:shape="rectangle">
-            <corners android:radius="4dp" />
-            <solid android:color="@color/black_30" />
-            <stroke
-                android:width="1.5dp"
-                android:color="@color/search_input_ring" />
-        </shape>
+    <item android:state_selected="true">
+        <inset
+            android:insetLeft="2dp"
+            android:insetRight="2dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="28dp" />
+                <solid android:color="@android:color/transparent" />
+                <stroke
+                    android:width="1.5dp"
+                    android:color="@color/search_input_ring" />
+            </shape>
+        </inset>
     </item>
 
     <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="4dp" />
-            <solid android:color="@color/black_20" />
-        </shape>
+        <inset
+            android:insetLeft="2dp"
+            android:insetRight="2dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="28dp" />
+                <solid android:color="#2BFFFFFF" />
+            </shape>
+        </inset>
     </item>
 
 </selector>

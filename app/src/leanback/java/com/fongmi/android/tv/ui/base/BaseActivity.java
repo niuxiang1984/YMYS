@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -23,6 +24,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.server.process.ApkUrlPush;
@@ -65,6 +67,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         ThemeController.bindTheme(content);
         EventBus.getDefault().register(this);
         initView(savedInstanceState);
+        installCardMarquee();
         ThemeController.bindTheme(content);
         Util.hideSystemUI(this);
         setBackCallback();
@@ -104,6 +107,23 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     private void addCustomWall() {
         ((ViewGroup) findViewById(android.R.id.content)).addView(new CustomWallView(this, null), 0, new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
+    }
+
+    /**
+     * 261124：资源卡片下面的长名称超出时，只在卡片被聚焦时跑马灯滚动。
+     * 放在基类统一处理，首页 V2 / 分类页 / 收藏 / 搜索页的卡片用同一套布局（id=name）。
+     */
+    private void installCardMarquee() {
+        getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+            setCardMarquee(oldFocus, false);
+            setCardMarquee(newFocus, true);
+        });
+    }
+
+    private void setCardMarquee(View view, boolean selected) {
+        if (!(view instanceof ViewGroup)) return;
+        View name = ((ViewGroup) view).findViewById(R.id.name);
+        if (name instanceof TextView) ((TextView) name).setSelected(selected);
     }
 
     protected FragmentActivity getActivity() {

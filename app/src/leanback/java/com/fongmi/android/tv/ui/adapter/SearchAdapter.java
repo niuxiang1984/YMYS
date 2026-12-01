@@ -205,7 +205,27 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             binding.name.setSingleLine(true);
             binding.name.setHorizontallyScrolling(true);
             binding.name.setMarqueeRepeatLimit(-1);
-            binding.getRoot().setOnFocusChangeListener((view, hasFocus) -> setMarquee(hasFocus));
+            binding.getRoot().setOnFocusChangeListener((view, hasFocus) -> {
+                setMarquee(hasFocus);
+                animateScale(view, hasFocus);
+            });
+        }
+
+        /** 261124：卡片被聚焦时轻微放大（父容器须 clipChildren=false）。 */
+        private void animateScale(android.view.View view, boolean focused) {
+            float target = focused ? 1.08f : 1f;
+            if (view.getScaleX() == target && view.getScaleY() == target) return;
+            if (view.getWidth() > 0 && view.getHeight() > 0) {
+                view.setPivotX(view.getWidth() / 2f);
+                view.setPivotY(view.getHeight() / 2f);
+            }
+            view.animate().cancel();
+            view.animate()
+                    .scaleX(target)
+                    .scaleY(target)
+                    .setDuration(focused ? 170 : 140)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
         }
 
         private void initView(Vod item) {
@@ -217,7 +237,10 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             binding.remark.setVisibility(item.getRemarkVisible());
             binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
             binding.getRoot().setOnKeyListener((v, keyCode, event) -> listener.onItemKey(getBindingAdapterPosition(), keyCode, event));
-            setMarquee(binding.getRoot().hasFocus());
+            boolean focused = binding.getRoot().hasFocus();
+            binding.getRoot().setScaleX(focused ? 1.08f : 1f);
+            binding.getRoot().setScaleY(focused ? 1.08f : 1f);
+            setMarquee(focused);
             ImgUtil.load(item.getName(), item.getPic(), binding.image, width, height);
         }
 

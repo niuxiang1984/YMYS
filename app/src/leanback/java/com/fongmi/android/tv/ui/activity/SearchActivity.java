@@ -2,6 +2,8 @@ package com.fongmi.android.tv.ui.activity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -47,8 +49,10 @@ import com.fongmi.android.tv.ui.adapter.WordAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomKeyboard;
 import com.fongmi.android.tv.ui.custom.CustomTextListener;
+import com.fongmi.android.tv.ui.custom.CustomWallView;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
+import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -60,6 +64,7 @@ import com.google.android.flexbox.FlexDirection;
 import com.google.android.flexbox.FlexboxLayoutManager;
 import com.google.common.net.HttpHeaders;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,6 +99,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private final Map<String, Integer> mSiteCounts = new LinkedHashMap<>();
     private final Map<String, List<Vod>> mSiteVods = new LinkedHashMap<>();
     private String mChipKey = "all";
+    private String mConfirmedKey;
     private boolean mResultShown;
     private boolean mResultDone;
 
@@ -176,6 +182,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         setRecyclerView();
         setResultView();
         checkKeyword();
+        loadBlurWall();
         onSearch();
     }
 
@@ -369,6 +376,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     private void showResult(String keyword) {
         mChipKey = "all";
+        mConfirmedKey = null;
         mResultShown = true;
         mResultDone = false;
         mAllVods.clear();
@@ -383,6 +391,86 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.resultProgress.setVisibility(View.VISIBLE);
         mBinding.resultProgress.setText(R.string.search_loading_tips);
         mViewModel.searchContent(getSearchSites(), keyword, false);
+        // 261124：点搜索后红胶囊直接落在「全部」上
+        mBinding.siteRecycler.post(this::focusFirstChip);
+    }
+
+    /** 261124 搜索页背景：当前壁纸铺满整屏，缩到 1/6 后做三遍方框模糊，再压一层渐变遮罩。 */
+    private void loadBlurWall() {
+        Bitmap src = decodeWall();
+        if (src == null) return;
+        try {
+            int width = Math.max(1, src.getWidth() / 6);
+            int height = Math.max(1, src.getHeight() / 6);
+            Bitmap small = Bitmap.createScaledBitmap(src, width, height, true);
+            if (small != src) src.recycle();
+            Bitmap blur = boxBlur(small, 3);
+            small.recycle();
+            mBinding.wallBlur.setImageBitmap(blur);
+            mBinding.wallBlur.setVisibility(View.VISIBLE);
+            mBinding.wallMask.setVisibility(View.VISIBLE);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private Bitmap decodeWall() {
+        try {
+            int wall = Setting.getWall();
+            if (Setting.getWallType() == 0 && wall > 0) {
+                int res = CustomWallView.getBuiltInRes(wall);
+                if (res != 0) return BitmapFactory.decodeResource(getResources(), res);
+            }
+            File file = FileUtil.getWallCache();
+            if (file.exists()) return BitmapFactory.decodeFile(file.getAbsolutePath());
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Bitmap boxBlur(Bitmap in, int radius) {
+        int width = in.getWidth();
+        int height = in.getHeight();
+        int[] pixels = new int[width * height];
+        int[] temp = new int[width * height];
+        in.getPixels(pixels, 0, width, 0, 0, width, height);
+        for (int pass = 0; pass < 3; pass++) {
+            blurLine(pixels, temp, width, height, radius, true);
+            blurLine(temp, pixels, width, height, radius, false);
+        }
+        Bitmap out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        out.setPixels(pixels, 0, width, 0, 0, width, height);
+        return out;
+    }
+
+    private static void blurLine(int[] src, int[] dst, int width, int height, int radius, boolean horizontal) {
+        int length = horizontal ? width : height;
+        int lines = horizontal ? height : width;
+        int count = radius * 2 + 1;
+        for (int line = 0; line < lines; line++) {
+            int r = 0, g = 0, b = 0;
+            for (int i = -radius; i <= radius; i++) {
+                int c = src[index(line, clamp(i, length), width, horizontal)];
+                r += (c >> 16) & 0xFF;
+                g += (c >> 8) & 0xFF;
+                b += c & 0xFF;
+            }
+            for (int i = 0; i < length; i++) {
+                dst[index(line, i, width, horizontal)] = 0xFF000000 | ((r / count) << 16) | ((g / count) << 8) | (b / count);
+                int add = src[index(line, clamp(i + radius + 1, length), width, horizontal)];
+                int sub = src[index(line, clamp(i - radius, length), width, horizontal)];
+                r += ((add >> 16) & 0xFF) - ((sub >> 16) & 0xFF);
+                g += ((add >> 8) & 0xFF) - ((sub >> 8) & 0xFF);
+                b += (add & 0xFF) - (sub & 0xFF);
+            }
+        }
+    }
+
+    private static int index(int line, int pos, int width, boolean horizontal) {
+        return horizontal ? line * width + pos : pos * width + line;
+    }
+
+    private static int clamp(int value, int length) {
+        return value < 0 ? 0 : Math.min(value, length - 1);
     }
 
     private void collapseResult() {
@@ -451,7 +539,21 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mResultAdapter.setItems(filterVods(key), null);
         updateChipStates();
         updateResultEmpty();
-        if (mResultAdapter.getItemCount() > 0) mBinding.resultRecycler.post(() -> focusFirst(mBinding.resultRecycler));
+    }
+
+    /**
+     * 261124 的交互：焦点在 chips 上时红胶囊跟随移动（焦点态），
+     * 按下确定后该站点留下红描边（selected），焦点交给下方卡片。
+     */
+    private void confirmChip(String key) {
+        mConfirmedKey = key;
+        if (!key.equals(mChipKey)) {
+            mChipKey = key;
+            mResultAdapter.setItems(filterVods(key), null);
+            updateResultEmpty();
+        }
+        updateChipStates();
+        if (!focusFirst(mBinding.resultRecycler)) focusFirstChip();
     }
 
     private List<Vod> filterVods(String key) {
@@ -464,7 +566,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         for (int i = 0; i < mBinding.siteRecycler.getChildCount(); i++) {
             View child = mBinding.siteRecycler.getChildAt(i);
             int position = mBinding.siteRecycler.getChildAdapterPosition(child);
-            if (position >= 0 && position < mChips.size()) child.setSelected(mChips.get(position).key.equals(mChipKey));
+            child.setSelected(position >= 0 && position < mChips.size() && mChips.get(position).key.equals(mConfirmedKey));
         }
     }
 
@@ -478,7 +580,19 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private boolean focusFirstChip() {
-        View child = mBinding.siteRecycler.getChildAt(0);
+        int index = 0;
+        for (int i = 0; i < mChips.size(); i++) {
+            if (mChips.get(i).key.equals(mChipKey)) {
+                index = i;
+                break;
+            }
+        }
+        final int target = index;
+        View child = mBinding.siteRecycler.getChildAt(target);
+        if (child == null) {
+            mBinding.siteRecycler.scrollToPosition(target);
+            child = mBinding.siteRecycler.getChildAt(0);
+        }
         if (child != null) {
             child.requestFocus();
             return true;
@@ -512,11 +626,19 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             Chip chip = mChips.get(position);
             holder.binding.text.setText(chip.name);
-            holder.binding.text.setSelected(chip.key.equals(mChipKey));
-            holder.binding.text.setOnClickListener(v -> selectChip(chip.key));
+            holder.binding.text.setSelected(chip.key.equals(mConfirmedKey));
+            // 焦点落到哪个站点就展示哪个站点的结果：红胶囊跟着焦点走（261124 行为）
+            holder.binding.text.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus) selectChip(chip.key);
+                else updateChipStates();
+            });
+            holder.binding.text.setOnClickListener(v -> confirmChip(chip.key));
             holder.binding.text.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return focusFirst(mBinding.resultRecycler);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    confirmChip(chip.key);
+                    return true;
+                }
                 return false;
             });
         }
@@ -815,7 +937,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         super.onResume();
         mBinding.mic.setFocusable(true);
         if (mResultShown) {
-            if (!focusFirst(mBinding.resultRecycler)) focusFirstChip();
+            boolean restored = mConfirmedKey != null && focusFirst(mBinding.resultRecycler);
+            if (!restored) mBinding.siteRecycler.post(this::focusFirstChip);
         } else {
             mBinding.keyword.requestFocus();
         }

@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.Gravity;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -371,7 +372,13 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         }
         for (int i = 0; i < mBinding.recycler.getChildCount(); i++) {
             View child = mBinding.recycler.getChildAt(i);
-            if (child != null) animateCard(child, child == card);
+            if (child != null) {
+                boolean on = child == card;
+                animateCard(child, on);
+                // 261124：卡片下面的长名称只在聚焦时跑马灯（TextView 的 marquee 靠 selected 驱动）
+                View name = child.findViewById(R.id.name);
+                if (name instanceof TextView) ((TextView) name).setSelected(on);
+            }
         }
     }
 
