@@ -131,7 +131,7 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         GridHolder holder = new GridHolder(AdapterSearchBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
         holder.binding.getRoot().getLayoutParams().width = width;
         holder.binding.getRoot().getLayoutParams().height = height + ResUtil.dp2px(34);
-        holder.binding.image.getLayoutParams().height = height;
+        holder.binding.thumb.getLayoutParams().height = height;
         return holder;
     }
 

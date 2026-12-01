@@ -1,23 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 261124 adapter_search_site：站点 chip，行高 39dp、14sp
-     聚焦 = 主题红实心胶囊；已选中（焦点在结果卡上）= 红描边胶囊；普通 = 半透明白胶囊 -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 261124 搜索站点 chip：外层描边圈 + 内层实心胶囊
+     聚焦 = 内层红实心 + 外层红描边（两者一起跟随焦点）；
+     焦点移到结果卡后 = 只留外层红描边；普通 = 半透明白胶囊 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/text"
+    android:id="@+id/chip"
     android:layout_width="wrap_content"
-    android:layout_height="39dp"
-    android:layout_marginEnd="10dp"
-    android:background="@drawable/selector_site_chip"
-    android:ellipsize="marquee"
+    android:layout_height="34dp"
+    android:layout_marginEnd="8dp"
+    android:background="@drawable/selector_site_chip_ring"
     android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:gravity="center"
-    android:includeFontPadding="false"
-    android:marqueeRepeatLimit="marquee_forever"
-    android:minWidth="56dp"
-    android:paddingStart="14dp"
-    android:paddingEnd="14dp"
-    android:singleLine="true"
-    android:textColor="@color/white"
-    android:textSize="14sp"
-    tools:text="全部" />
+    android:focusableInTouchMode="true">
+
+    <TextView
+        android:id="@+id/text"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="4dp"
+        android:background="@drawable/selector_site_chip_fill"
+        android:duplicateParentState="true"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:minWidth="48dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="@color/white"
+        android:textSize="14sp"
+        tools:text="全部" />
+
+</FrameLayout>

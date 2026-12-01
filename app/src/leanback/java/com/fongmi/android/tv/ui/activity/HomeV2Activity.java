@@ -98,6 +98,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private long mHomeDownAt;
     private long mLastHomeUp;
     private String mHeroKey = "";
+    /** 当前铺在首页 hero 上的那张大图，进搜索页时拿去做模糊背景。 */
+    private String mHeroPic = "";
     private boolean mHomeLoaded;
     private boolean mCategoryLoading;
     private int mPage = 1;
@@ -213,7 +215,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     public void onNavClick(NavMenuAdapter.NavItem item) {
         int action = item.getAction();
         if (action == R.string.home_live) LiveActivity.start(this);
-        else if (action == R.string.home_search) SearchActivity.start(this);
+        else if (action == R.string.home_search) SearchActivity.startWithWall(this, mHeroPic);
         else if (action == R.string.home_history_button) HistoryActivity.start(this);
         else if (action == R.string.home_keep) KeepActivity.start(this);
         else if (action == R.string.home_push) PushActivity.start(this);
@@ -761,12 +763,14 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         if (info == null) return;
         hidePosterCard();
         if (!TextUtils.isEmpty(info.backdrop)) {
+            mHeroPic = info.backdrop;
             // 先在旧背景上盖新剧照（快网下无缝）；超过 260ms 还没铺上来就丢掉旧图，
             // 换成原始 App 壁纸 + 右侧竖海报小卡片，等剧照到位再把卡片收掉
             mBinding.heroBg.loadArtwork(info.backdrop, this::hidePosterCard, () -> showPosterCard(vod, info.poster));
             schedulePosterCard(vod, info.poster, info.backdrop);
         } else {
             // 没有横版剧照：壁纸 + 右上竖海报常驻，updateHero 里排的 260ms 任务先撤掉
+            mHeroPic = "";
             if (mPosterCardTask != null) {
                 mHandler.removeCallbacks(mPosterCardTask);
                 mPosterCardTask = null;

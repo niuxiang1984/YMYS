@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -20,12 +21,16 @@ import android.widget.PopupWindow;
 import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -105,6 +110,13 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SearchActivity.class));
+    }
+
+    /** 带上进搜索前那一屏的大海报，搜索页拿它当模糊背景（261124 行为）。 */
+    public static void startWithWall(Activity activity, String wallPic) {
+        Intent intent = new Intent(activity, SearchActivity.class);
+        intent.putExtra("wallPic", wallPic);
+        activity.startActivity(intent);
     }
 
     public static void start(Activity activity, String keyword) {
@@ -211,7 +223,12 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
+        // 261124：历史固定占两行高、建议固定占三行高，行高 31dp
+        mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(31 * 2));
+        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(31 * 3));
     }
+
+
 
     private void setWordRecycler(RecyclerView recyclerView, WordAdapter adapter) {
         recyclerView.setItemAnimator(null);
@@ -242,11 +259,16 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         else getSuggest(text);
     }
 
+    private List<Word.Data> capWords(List<Word.Data> items) {
+        if (items == null || items.size() <= 12) return items;
+        return new ArrayList<>(items.subList(0, 12));
+    }
+
     private void getHot() {
         mSuggestSeq++;
         showHot(true);
         // 261124 只有一个「热搜」词区：360kan cat=1（综合热榜），不再分电视/电影/综艺三组
-        mWordAdapter.setItems(hotItems(Setting.getHotTv()));
+        mWordAdapter.setItems(capWords(hotItems(Setting.getHotTv())));
         OkHttp.newCall(rankUrl(1), Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getHotCallback());
     }
 
@@ -259,7 +281,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
                 App.post(() -> {
                     if (empty()) return;
                     Setting.putHotTv(result);
-                    mWordAdapter.setItems(hotItems(result));
+                    mWordAdapter.setItems(capWords(hotItems(result)));
                 });
             }
         };
@@ -325,7 +347,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         if (seq != mSuggestSeq || empty()) return;
         if (tencent) mTencentWords = SearchSuggest.parseTencent(result);
         else mIqiyiWords = SearchSuggest.parseIqiyi(result);
-        mWordAdapter.setItems(SearchSuggest.merge(mIqiyiWords, mTencentWords));
+        mWordAdapter.setItems(capWords(SearchSuggest.merge(mIqiyiWords, mTencentWords)));
     }
 
     @Override
@@ -395,17 +417,41 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.siteRecycler.post(this::focusFirstChip);
     }
 
-    /** 261124 搜索页背景：当前壁纸铺满整屏，缩到 1/6 后做三遍方框模糊，再压一层渐变遮罩。 */
+    /**
+     * 261124 搜索页背景：把进入搜索前那一屏的大海报（首页 hero 剧照）压暗模糊当底；
+     * 没有 hero 图（比如从别处直接进搜索）才退回当前壁纸。
+     */
     private void loadBlurWall() {
-        Bitmap src = decodeWall();
-        if (src == null) return;
+        String pic = getWallPic();
+        if (!TextUtils.isEmpty(pic)) {
+            Glide.with(this).asBitmap().load(pic).override(360, 203).centerCrop().into(new CustomTarget<Bitmap>() {
+                @Override
+                public void onResourceReady(@NonNull Bitmap resource, Transition<? super Bitmap> transition) {
+                    applyBlur(resource, 4);
+                }
+
+                @Override
+                public void onLoadCleared(@Nullable Drawable placeholder) {
+                }
+
+                @Override
+                public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                    applyBlur(decodeWall(), 6);
+                }
+            });
+            return;
+        }
+        applyBlur(decodeWall(), 6);
+    }
+
+    private void applyBlur(Bitmap src, int divisor) {
+        if (src == null || isFinishing()) return;
         try {
-            int width = Math.max(1, src.getWidth() / 6);
-            int height = Math.max(1, src.getHeight() / 6);
+            int width = Math.max(1, src.getWidth() / divisor);
+            int height = Math.max(1, src.getHeight() / divisor);
             Bitmap small = Bitmap.createScaledBitmap(src, width, height, true);
-            if (small != src) src.recycle();
             Bitmap blur = boxBlur(small, 3);
-            small.recycle();
+            if (small != src) small.recycle();
             mBinding.wallBlur.setImageBitmap(blur);
             mBinding.wallBlur.setVisibility(View.VISIBLE);
             mBinding.wallMask.setVisibility(View.VISIBLE);
@@ -626,14 +672,14 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             Chip chip = mChips.get(position);
             holder.binding.text.setText(chip.name);
-            holder.binding.text.setSelected(chip.key.equals(mConfirmedKey));
-            // 焦点落到哪个站点就展示哪个站点的结果：红胶囊跟着焦点走（261124 行为）
-            holder.binding.text.setOnFocusChangeListener((v, hasFocus) -> {
+            holder.binding.getRoot().setSelected(chip.key.equals(mConfirmedKey));
+            // 焦点落到哪个站点就展示哪个站点的结果：实心胶囊 + 描边圈一起跟着焦点走（261124 行为）
+            holder.binding.getRoot().setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) selectChip(chip.key);
                 else updateChipStates();
             });
-            holder.binding.text.setOnClickListener(v -> confirmChip(chip.key));
-            holder.binding.text.setOnKeyListener((v, keyCode, event) -> {
+            holder.binding.getRoot().setOnClickListener(v -> confirmChip(chip.key));
+            holder.binding.getRoot().setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                     confirmChip(chip.key);
