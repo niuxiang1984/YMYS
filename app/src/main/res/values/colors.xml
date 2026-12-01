@@ -134,4 +134,8 @@
         保持一致。
     -->
     <color name="tmdb_douban_rating_green">#78E08F</color>
+    <!-- 搜索页（5.5.6-261124）：标题「热搜」左侧红竖条、输入框聚焦红框、语音球蓝底 -->
+    <color name="search_title_bar">#FFE50914</color>
+    <color name="search_input_ring">#FFE50914</color>
+    <color name="search_mic_orb">#FF1B609B</color>
 </resources>

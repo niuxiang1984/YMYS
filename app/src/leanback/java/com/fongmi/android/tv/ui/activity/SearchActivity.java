@@ -59,12 +59,7 @@ import okhttp3.Response;
 
 public class SearchActivity extends BaseActivity implements WordAdapter.OnClickListener, RecordAdapter.OnClickListener, CustomKeyboard.Callback {
 
-    private static final int HOT_LIMIT = 10;
-    private static final int SCOPE_POPUP_ITEM_HEIGHT_DP = 52;
-    private static final int SCOPE_POPUP_ITEM_GAP_DP = 2;
-    private static final int SCOPE_POPUP_MAX_ITEMS = 7;
-    private static final int SCOPE_POPUP_MIN_WIDTH_DP = 184;
-    private static final int SCOPE_POPUP_PADDING_DP = 8;
+    private static final int HOT_LIMIT = 20;
 
     private ActivitySearchBinding mBinding;
     private RecordAdapter mRecordAdapter;
@@ -156,7 +151,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
         checkKeyword();
-        setSearchScope();
         onSearch();
     }
 
@@ -172,12 +166,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
                 getWord(s.toString());
             }
         });
+        // 261124：输入框常态无框、聚焦时 1dp 红框（CustomSearchView 的 isFocused() 恒 true，不能用 state 选择器）
+        mBinding.keyword.setOnFocusChangeListener((v, hasFocus) -> mBinding.keyword.setBackgroundResource(hasFocus ? R.drawable.shape_search_input_focused : R.drawable.shape_search_input_normal));
         mBinding.mic.setOnClickListener(v -> mBinding.mic.start());
-        mBinding.searchScope.setOnClickListener(this::showScopeMenu);
-        mBinding.searchScope.setOnLongClickListener(v -> {
-            showScopeMenu(v);
-            return true;
-        });
         mBinding.mic.setListener(this, new CustomTextListener() {
             @Override
             public void onResults(String result) {
@@ -229,12 +220,24 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private void getHot() {
         mSuggestSeq++;
         showHot(true);
-        mHotTvAdapter.setItems(hotItems(Setting.getHotTv()));
-        mHotMovieAdapter.setItems(hotItems(Setting.getHotMovie()));
-        mHotVarietyAdapter.setItems(hotItems(Setting.getHotVariety()));
-        OkHttp.newCall(rankUrl(3), Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getHotCallback(mHotTvAdapter, Setting::putHotTv));
-        OkHttp.newCall(rankUrl(2), Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getHotCallback(mHotMovieAdapter, Setting::putHotMovie));
-        OkHttp.newCall(rankUrl(4), Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getHotCallback(mHotVarietyAdapter, Setting::putHotVariety));
+        // 261124 只有一个「热搜」词区：360kan cat=1（综合热榜），不再分电视/电影/综艺三组
+        mWordAdapter.setItems(hotItems(Setting.getHotTv()));
+        OkHttp.newCall(rankUrl(1), Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getHotCallback());
+    }
+
+    private Callback getHotCallback() {
+        return new Callback() {
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                String result = response.body().string();
+                if (TextUtils.isEmpty(result)) return;
+                App.post(() -> {
+                    if (empty()) return;
+                    Setting.putHotTv(result);
+                    mWordAdapter.setItems(hotItems(result));
+                });
+            }
+        };
     }
 
     private void getSuggest(String text) {
@@ -253,9 +256,11 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private void showHot(boolean show) {
-        mBinding.word.setVisibility(show ? View.GONE : View.VISIBLE);
-        mBinding.wordRecycler.setVisibility(show ? View.GONE : View.VISIBLE);
-        mBinding.hotGroup.setVisibility(show ? View.VISIBLE : View.GONE);
+        mBinding.word.setText(show ? R.string.search_hot : R.string.search_suggest);
+        mBinding.word.setVisibility(View.VISIBLE);
+        mBinding.wordRecycler.setVisibility(View.VISIBLE);
+        // 261124 没有分组榜单，占位视图恒隐藏
+        mBinding.hotGroup.setVisibility(View.GONE);
     }
 
     private List<Word.Data> hotItems(String result) {
@@ -324,40 +329,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         return TextUtils.isEmpty(getSiteKey()) ? getHome().getKey() : getSiteKey();
     }
 
-    private void setSearchScope() {
-        if (!TextUtils.isEmpty(mScopeGroup)) mBinding.searchScope.setText(mScopeGroup);
-        else mBinding.searchScope.setText(mCurrentSite ? R.string.search_scope_current : R.string.search_scope_all);
-    }
-
-    private void showScopeMenu(View anchor) {
-        List<String> groups = SiteGroupOrderStore.sort(Site.getGroups(VodConfig.get().getSites()));
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = ResUtil.dp2px(SCOPE_POPUP_PADDING_DP);
-        content.setPadding(padding, padding, padding, padding);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundResource(R.drawable.shape_search_scope_popup);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.addView(content, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int width = Math.max(ResUtil.getTextWidth(getString(R.string.search_scope_all), 18), ResUtil.getTextWidth(getString(R.string.search_scope_current), 18));
-        for (String group : groups) width = Math.max(width, ResUtil.getTextWidth(group, 18));
-        int itemHeight = ResUtil.dp2px(SCOPE_POPUP_ITEM_HEIGHT_DP);
-        int itemGap = ResUtil.dp2px(SCOPE_POPUP_ITEM_GAP_DP);
-        int popupWidth = Math.max(ResUtil.dp2px(SCOPE_POPUP_MIN_WIDTH_DP), width + ResUtil.dp2px(56));
-        popupWidth = Math.min(Math.max(anchor.getWidth(), popupWidth), ResUtil.getScreenWidth() - ResUtil.dp2px(48));
-        int rowHeight = itemHeight + itemGap * 2;
-        int popupHeight = Math.min((groups.size() + 2) * rowHeight + padding * 2, SCOPE_POPUP_MAX_ITEMS * rowHeight + padding * 2);
-        PopupWindow popup = new PopupWindow(scroll, popupWidth, popupHeight, true);
-        addScopeItem(content, getString(R.string.search_scope_all), !mCurrentSite && TextUtils.isEmpty(mScopeGroup), () -> selectScope(false, "", popup));
-        addScopeItem(content, getString(R.string.search_scope_current), mCurrentSite, () -> selectCurrent(popup));
-        for (String group : groups) addScopeItem(content, group, !mCurrentSite && TextUtils.equals(mScopeGroup, group), () -> selectScope(false, group, popup));
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-        popup.setElevation(ResUtil.dp2px(12));
-        popup.setOnDismissListener(anchor::requestFocus);
-        popup.showAsDropDown(anchor, anchor.getWidth() - popupWidth, ResUtil.dp2px(8), Gravity.NO_GRAVITY);
-    }
-
     private void addScopeItem(LinearLayout parent, String text, boolean selected, Runnable action) {
         com.google.android.material.textview.MaterialTextView view = new com.google.android.material.textview.MaterialTextView(this);
         view.setText(text);
@@ -373,8 +344,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         int padding = ResUtil.dp2px(20);
         view.setPadding(padding, 0, padding, 0);
         view.setOnClickListener(v -> action.run());
-        int gap = ResUtil.dp2px(SCOPE_POPUP_ITEM_GAP_DP);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(SCOPE_POPUP_ITEM_HEIGHT_DP));
+        int gap = ResUtil.dp2px(2);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(52));
         params.setMargins(gap, gap, gap, gap);
         parent.addView(view, params);
         if (selected) view.post(view::requestFocus);
@@ -393,7 +364,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private void selectScope(boolean current, String group, PopupWindow popup) {
         mCurrentSite = current;
         mScopeGroup = group;
-        setSearchScope();
         popup.dismiss();
     }
 
@@ -417,7 +387,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private boolean findFocus(KeyEvent event) {
         View current = getCurrentFocus();
         if (current == mBinding.keyword) return handleKeywordKey(event);
-        if (current == mBinding.searchScope) return handleSearchScopeKey(event);
+        if (current == mBinding.mic) return handleMicKey(event);
         View inKeyboard = mBinding.keyboard.findContainingItemView(current);
         View inWord = mBinding.wordRecycler.findContainingItemView(current);
         View inRecord = mBinding.recordRecycler.findContainingItemView(current);
@@ -480,19 +450,21 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private boolean handleKeywordKey(KeyEvent event) {
         if (!KeyUtil.isRightKey(event)) return false;
         if (mBinding.keyword.getSelectionEnd() < mBinding.keyword.getText().length()) return false;
-        mBinding.searchScope.requestFocus();
+        mBinding.mic.requestFocus();
         return true;
     }
 
-    private boolean handleSearchScopeKey(KeyEvent event) {
+    private boolean handleMicKey(KeyEvent event) {
         if (KeyUtil.isLeftKey(event)) {
             mBinding.keyword.requestFocus();
             mBinding.keyword.setSelection(mBinding.keyword.length());
             return true;
         }
-        if (!KeyUtil.isRightKey(event)) return false;
-        boolean hasRecord = mBinding.recordLayout.getVisibility() == View.VISIBLE;
-        return hasRecord ? focusFirst(mBinding.recordRecycler) : focusFirstWord();
+        if (KeyUtil.isRightKey(event)) {
+            boolean hasRecord = mBinding.recordLayout.getVisibility() == View.VISIBLE;
+            return hasRecord ? focusFirst(mBinding.recordRecycler) : focusFirstWord();
+        }
+        return false;
     }
 
     private boolean handleKeyboardKey(KeyEvent event, View item) {

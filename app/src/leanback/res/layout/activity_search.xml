@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    搜索页（对齐 5.5.6-261124 activity_search.xml）：
+    左侧 = 输入行（无框文字 24sp + 右侧圆形语音球）+ 7 列键盘；
+    右侧 = 记录 / 热搜（红色竖条标题 + 胶囊词条）。
+-->
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -7,7 +12,10 @@
     android:clipChildren="false"
     android:clipToPadding="false"
     android:orientation="horizontal"
-    android:padding="24dp">
+    android:paddingStart="24dp"
+    android:paddingTop="24dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="0dp">
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="wrap_content"
@@ -18,81 +26,43 @@
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <com.fongmi.android.tv.ui.custom.CustomSearchView
+                android:id="@+id/keyword"
+                android:layout_width="205dp"
+                android:layout_height="34dp"
+                android:background="@drawable/shape_search_input_normal"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:gravity="center_vertical"
+                android:hint="@string/search_keyword"
+                android:imeOptions="actionDone"
+                android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
+                android:letterSpacing="0.02"
+                android:maxLength="255"
+                android:nextFocusDown="@id/keyboard"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:singleLine="true"
+                android:textColor="@color/white"
+                android:textColorHint="@color/white"
+                android:textCursorDrawable="@drawable/shape_cursor"
+                android:textSize="24sp" />
 
             <com.fongmi.android.tv.ui.custom.CustomMic
                 android:id="@+id/mic"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_gravity="center_vertical"
-                android:layout_marginEnd="12dp"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/shape_mic_orb"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/keyboard"
+                android:padding="7dp"
                 android:src="@drawable/ic_search_mic" />
-
-            <!--
-                搜索输入框的实体宿主：此前 CustomSearchView 的 background 是 @null，整行只有文字，
-                浅色模式下既没有可辨认的框也没有可读的字（前景写死 @color/white）。这里给它一个
-                恒定的半透明底 + 随调色板的 1dp 轮廓，聚焦时换成电视统一焦点环。
-            -->
-            <androidx.appcompat.widget.LinearLayoutCompat
-                android:id="@+id/keywordField"
-                android:layout_width="220dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:addStatesFromChildren="true"
-                android:background="@drawable/selector_tv_search_field"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="8dp">
-
-                <com.fongmi.android.tv.ui.custom.CustomSearchView
-                    android:id="@+id/keyword"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@null"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:hint="@string/search_keyword"
-                    android:imeOptions="actionDone"
-                    android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
-                    android:letterSpacing="0.02"
-                    android:maxLength="255"
-                    android:nextFocusDown="@id/keyboard"
-                    android:singleLine="true"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
-                    android:textColorHint="@color/webhtv_color_player_control_muted"
-                    android:textCursorDrawable="@drawable/shape_cursor"
-                    android:textSize="24sp" />
-
-            </androidx.appcompat.widget.LinearLayoutCompat>
-
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/searchScope"
-                android:drawableEnd="@drawable/ic_scope_expand_more"
-                android:drawablePadding="6dp"
-                android:ellipsize="marquee"
-                android:includeFontPadding="false"
-                android:maxWidth="168dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_gravity="center_vertical"
-                android:layout_marginStart="16dp"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:gravity="center"
-                android:nextFocusDown="@id/keyboard"
-                android:singleLine="true"
-                android:text="@string/search_scope_all"
-                android:textColor="?attr/webhtvColorOnWallpaper"
-                android:textSize="18sp" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
@@ -100,9 +70,9 @@
             android:id="@+id/keyboard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:layout_marginTop="16dp"
             android:overScrollMode="never"
             app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
             app:spanCount="7"
@@ -131,16 +101,16 @@
                 android:id="@+id/recordLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="4dp"
                 android:orientation="vertical"
                 android:visibility="gone">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
+                    android:layout_marginBottom="8dp"
                     android:text="@string/search_record"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
+                    android:textColor="@color/white"
                     android:textSize="24sp" />
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -156,14 +126,28 @@
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/word"
-                android:layout_width="wrap_content"
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:text="@string/search_hot"
-                android:textColor="?attr/webhtvColorOnWallpaper"
-                android:textSize="24sp" />
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="13dp"
+                    android:background="@color/search_title_bar" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/word"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/search_hot"
+                    android:textColor="@color/white"
+                    android:textSize="24sp" />
+
+            </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/wordRecycler"
@@ -176,6 +160,7 @@
                 tools:itemCount="10"
                 tools:listitem="@layout/adapter_search_word" />
 
+            <!-- 261124 只有一个「热搜」词区，这里保留视图占位但恒隐藏（代码仍有引用） -->
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/hotGroup"
                 android:layout_width="match_parent"
@@ -183,67 +168,25 @@
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:orientation="vertical"
-                android:visibility="gone"
-                tools:visibility="visible">
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:text="@string/search_hot_tv"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
-                    android:textSize="24sp" />
+                android:visibility="gone">
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/hotTvRecycler"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="-4dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
-                    tools:itemCount="10"
-                    tools:listitem="@layout/adapter_search_hot_word" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="14dp"
-                    android:text="@string/search_hot_movie"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
-                    android:textSize="24sp" />
+                    android:visibility="gone" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/hotMovieRecycler"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="-4dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
-                    tools:itemCount="10"
-                    tools:listitem="@layout/adapter_search_hot_word" />
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="14dp"
-                    android:text="@string/search_hot_variety"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
-                    android:textSize="24sp" />
+                    android:visibility="gone" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/hotVarietyRecycler"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="-4dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
-                    tools:itemCount="10"
-                    tools:listitem="@layout/adapter_search_hot_word" />
+                    android:visibility="gone" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 

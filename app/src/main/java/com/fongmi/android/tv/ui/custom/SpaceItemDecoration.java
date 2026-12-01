@@ -12,14 +12,20 @@ public class SpaceItemDecoration extends RecyclerView.ItemDecoration {
 
     private final int spacing;
     private final int spanCount;
+    private final int verticalSpacing;
 
     public SpaceItemDecoration(int spacing) {
         this(-1, spacing);
     }
 
     public SpaceItemDecoration(int spanCount, int spacing) {
+        this(spanCount, spacing, spacing);
+    }
+
+    public SpaceItemDecoration(int spanCount, int spacing, int verticalSpacing) {
         this.spanCount = spanCount;
         this.spacing = ResUtil.dp2px(spacing);
+        this.verticalSpacing = ResUtil.dp2px(verticalSpacing);
     }
 
     @Override
@@ -32,7 +38,7 @@ public class SpaceItemDecoration extends RecyclerView.ItemDecoration {
             int column = position % spanCount;
             outRect.left = column * spacing / spanCount;
             outRect.right = spacing - (column + 1) * spacing / spanCount;
-            if (position >= spanCount) outRect.top = spacing;
+            if (position >= spanCount) outRect.top = verticalSpacing;
         } else {
             outRect.left = 0;
             outRect.right = 0;

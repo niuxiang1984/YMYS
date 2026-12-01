@@ -67,7 +67,7 @@ public class CustomMic extends AppCompatImageView {
     private void initSpeech() {
         if (isAvailable()) initRecognizer();
         else if (hasResolveActivity()) initLauncher();
-        else setVisibility(GONE);
+        // 261124 搜索页始终显示语音球（无语音能力时点按无效），这里不再把整颗按钮隐藏
     }
 
     private boolean hasResolveActivity() {
