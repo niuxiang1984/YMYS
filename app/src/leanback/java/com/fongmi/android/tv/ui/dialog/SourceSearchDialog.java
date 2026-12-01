@@ -19,6 +19,7 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.Presenter;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Site;
@@ -37,13 +38,15 @@ import java.util.List;
  * <p>屏宽 82%、居中、不压暗背景、无窗口动画；顶部「搜索」红标 + 计数，第二行小房子 + 站点 chips，
  * 下面「搜索结果」红条 + 单行结果网格（233×349 海报 + 左上备注胶囊 + 图下名称）。
  *
- * <p>交互（与 5569/261124 实测一致）：
+ * <p>交互（对照 261124 f63/r53/f33 的真实实现）：
  * <ul>
- * <li>chip 获得焦点即「预览」——结果立刻按该站点过滤，但焦点仍停在 chip 上，不算提交；</li>
- * <li>焦点离开 chips 行（去小房子或去结果）时，未提交的预览回滚到上次提交的站点；</li>
- * <li>chip 上按确定才提交：chip 变成红描边、焦点跳到结果第一张卡；</li>
- * <li>点小房子弹出右侧整高站点面板（全选 / 全不选 / 逐站点勾选），改动会重新发起搜索；</li>
- * <li>点弹窗外空白处即关闭；点结果进详情不 dismiss，返回后弹窗与焦点都还原。</li>
+ * <li>chips 只列「搜到结果」的站点，且随结果增量出现，不重建、不抢焦点；</li>
+ * <li>chip 获得焦点即视为当前站点：结果立刻按它过滤，红色描边也跟着这枚 chip 走；</li>
+ * <li>焦点离开 chips 行（去小房子/结果），未确定的站点回滚到上次确定的那枚；</li>
+ * <li>chip 上按「下」或「确定」都直接进结果第一张卡（等于确定该站点）；</li>
+ * <li>结果卡上按「上」回到这张卡所属站点的 chip；</li>
+ * <li>点小房子弹右侧整高站点面板（全选/全不选/逐站点勾选），关面板才重搜一次；</li>
+ * <li>点弹窗外空白处关闭；点结果进详情不 dismiss，返回后站点、焦点、滚动位置都还原。</li>
  * </ul>
  */
 public class SourceSearchDialog {
@@ -58,18 +61,19 @@ public class SourceSearchDialog {
     private final Context context;
     private final List<Vod> all = new ArrayList<>();
     private final List<Site> sites = new ArrayList<>();
-    /** 当前 chips 行实际展示的站点（261124：只显示搜到结果的站点）。 */
+    /** chips 行当前展示的站点：只含有结果的站点，顺序 = 结果到达顺序（261124 ls0.a 就是这样攒的）。 */
     private final List<Site> shownSites = new ArrayList<>();
+    /** 搜到结果的站点 key，按到达顺序记；chips 的显示顺序照它来（只追加，不插队）。 */
+    private final List<String> arrived = new ArrayList<>();
     private final ArrayObjectAdapter resultAdapter;
     private final ArrayObjectAdapter siteAdapter;
-    private boolean chipFocusStarted;
 
     private Dialog dialog;
     private Listener listener;
     private String keyword = "";
-    /** 当前正在展示的结果过滤（含 chip 焦点预览）。 */
+    /** 当前正在展示的站点过滤（chip 焦点预览 => 立即生效，离开 chips 行回滚）。 */
     private String siteFilter = "";
-    /** 已提交的过滤（chip 按确定才改），看 chip 的红描边看这个。 */
+    /** 上次确定的站点：焦点离开 chips 行要回滚到它，也是 chips 描边/滚动定位的依据。 */
     private String committedFilter = "";
     private HorizontalGridView recycler;
     private HorizontalGridView siteRecycler;
@@ -84,15 +88,18 @@ public class SourceSearchDialog {
     private int progressCurrent;
     private int progressTotal;
     private boolean finished;
-    private boolean firstFocused;
+    private boolean chipFocusStarted;
     private Runnable dismissCallback;
     private Runnable backCallback;
     private boolean suppressDismiss;
+    private final Runnable chipSync = () -> refreshChips();
     private final Runnable rollback = () -> {
         if (siteRecycler != null && siteRecycler.hasFocus()) return;
         if (TextUtils.equals(siteFilter, committedFilter)) return;
+        String old = siteFilter;
         siteFilter = committedFilter;
         rebuildResults(false);
+        updateChipStates(old, committedFilter);
     };
 
     private SourceSearchDialog(Context context) {
@@ -187,18 +194,14 @@ public class SourceSearchDialog {
         siteRecycler.setClipToPadding(false);
         siteRecycler.setAdapter(new ItemBridgeAdapter(siteAdapter));
 
-        // 261124 r53(chips)：chips 行按下 → 直接进下方结果卡片（当前 chip 的站点即为提交站点）
+        // 261124 r53(chips)：chips 行按下 → 直接进下方结果卡片（当前 chip 的站点即为确定站点）
         siteRecycler.setOnKeyInterceptListener(event -> {
             if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
             if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_DOWN) return false;
-            if (resultAdapter.size() == 0) return false;
-            String key = chipKeyAt(siteRecycler.getSelectedPosition());
-            if (TextUtils.isEmpty(key)) return false;
-            commit(key);
-            return true;
+            return enterResults();
         });
 
-        // 261124 r53(results)：结果区按上 → 回到「这张卡所属站点」的 chip 上聚焦（不是小房子）
+        // 261124 r53(results)：结果区按上 → 回到「这张卡所属站点」的 chip 上聚焦
         recycler.setOnKeyInterceptListener(event -> {
             if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
             if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
@@ -227,8 +230,11 @@ public class SourceSearchDialog {
             return false;
         });
         dialog.show();
-        // 打开时焦点落在第一枚 chip 上（此时即按该站点预览，与参考版一致）
-        focusFirstChip();
+        // 打开时先把焦点放稳（chips 还没出来就先落在小房子，第一批量结果到了再移到第一枚 chip）
+        siteRecycler.post(() -> {
+            if (shownSites.size() > 0) focusChip(0);
+            else homeBtn.requestFocus();
+        });
     }
 
     public String keyword() {
@@ -239,6 +245,7 @@ public class SourceSearchDialog {
     public void select(int index) {
         if (recycler == null) return;
         recycler.post(() -> {
+            scrollChipsToCommitted();
             if (resultAdapter.size() == 0) return;
             recycler.setSelectedPosition(Math.min(Math.max(0, index), resultAdapter.size() - 1));
             recycler.requestFocus();
@@ -276,10 +283,16 @@ public class SourceSearchDialog {
         if (items == null || items.isEmpty()) return;
         all.addAll(items);
         if (recycler == null) return;
+        // 记录新到结果的站点（到达顺序 = chip 顺序，只追加不插队，胶囊就不会看起来乱跳）
+        for (Vod vod : items) {
+            String key = vod.getSiteKey();
+            if (!TextUtils.isEmpty(key) && !arrived.contains(key)) arrived.add(key);
+        }
         // 增量追加，避免每来一批就 clear 重建（重建会让海报闪一下、焦点跳）
         for (Vod vod : items) if (match(vod)) resultAdapter.add(vod);
-        // 新站点有结果了 → chips 跟着长出来（没结果的站点不出现）
-        refreshChips();
+        // 新站点有结果了 → chips 跟着长出来（合批一次，避免每批都动 chips 行）
+        siteRecycler.removeCallbacks(chipSync);
+        siteRecycler.postDelayed(chipSync, 120);
         updateProgress();
     }
 
@@ -293,11 +306,11 @@ public class SourceSearchDialog {
     /** 站点集合变了要重搜：把结果与进度清空（宿主的静态快照也一起清）。 */
     public void restart() {
         all.clear();
+        arrived.clear();
         shownSites.clear();
         chipFocusStarted = true;
         if (resultAdapter != null) resultAdapter.clear();
         if (siteAdapter != null) siteAdapter.clear();
-        firstFocused = false;
         progressCurrent = 0;
         progressTotal = 0;
         finished = false;
@@ -315,11 +328,20 @@ public class SourceSearchDialog {
         return list;
     }
 
-    /** 261124：chips 只列「搜到了结果」的站点，没资源的站点不出现。 */
+    /** 261124：chips 只列「搜到了结果」的站点，没资源的站点不出现；顺序按结果到达顺序。 */
     private List<Site> visibleSites() {
         List<Site> list = new ArrayList<>();
-        for (Site site : enabledSites()) if (hasResult(site.getKey())) list.add(site);
+        for (String key : arrived) {
+            if (!SearchSiteDialog.isEnabled(key)) continue;
+            Site site = findSite(key);
+            if (site != null && hasResult(key)) list.add(site);
+        }
         return list;
+    }
+
+    private Site findSite(String key) {
+        for (Site site : sites) if (TextUtils.equals(key, site.getKey())) return site;
+        return null;
     }
 
     private boolean hasResult(String key) {
@@ -331,7 +353,7 @@ public class SourceSearchDialog {
     private void rebuildSites() {
         if (siteAdapter == null) return;
         refreshChips();
-        // 只在「该站点被面板勾掉」时才回退到全部；结果还没到时不能因为 chips 为空就把已提交的站点清掉
+        // 只在「该站点被面板勾掉」时才回退到全部；结果还没到时不能因为 chips 为空就把已确定的站点清掉
         if (!TextUtils.isEmpty(siteFilter) && !SearchSiteDialog.isEnabled(siteFilter)) {
             siteFilter = "";
             committedFilter = "";
@@ -340,32 +362,67 @@ public class SourceSearchDialog {
     }
 
     /**
-     * 按「有结果的站点」重建 chips；结构没变就不动，避免每来一批结果就重建导致焦点跳。
-     * 重建时按 key 记住当前 chip，焦点在 chips 行上就还给它。
+     * 按「有结果的站点」增量同步 chips 行。
+     *
+     * <p>关键：不做 clear+add 重建（重建会让 leanback 的选中位置漂移，焦点顺着 chip 一路乱跑），
+     * 只按位置插/删差量，已有 chip 的 view 保留，焦点不动。
      */
     private void refreshChips() {
         if (siteAdapter == null || siteRecycler == null) return;
         List<Site> visible = visibleSites();
-        if (sameKeys(shownSites, visible)) return;
-        String keepKey = chipKeyAt(siteRecycler.getSelectedPosition());
-        if (TextUtils.isEmpty(keepKey)) keepKey = committedFilter;
-        boolean hadFocus = siteRecycler.hasFocus();
-        shownSites.clear();
-        shownSites.addAll(visible);
-        siteAdapter.clear();
-        for (Site site : shownSites) siteAdapter.add(site);
-        int idx = indexOfKey(shownSites, keepKey);
-        if (idx < 0) idx = 0;
-        final int pos = idx;
-        siteRecycler.setSelectedPosition(pos);
-        if (hadFocus) {
-            siteRecycler.post(() -> focusChip(pos));
-        } else if (!chipFocusStarted && shownSites.size() > 0 && TextUtils.isEmpty(committedFilter)) {
-            // 弹窗刚打开、第一批量结果到了：焦点落在第一枚 chip 上（与参考版一致）；
-            // 恢复弹窗（已有提交站点）时不抢焦点，交给 select() 还原到结果卡
+        String keep = focusedChipKey();
+        if (!sameKeys(shownSites, visible)) {
+            // 1) 删掉已经不存在的
+            for (int i = shownSites.size() - 1; i >= 0; i--) {
+                if (indexOfKey(visible, shownSites.get(i).getKey()) < 0) {
+                    shownSites.remove(i);
+                    siteAdapter.removeItems(i, 1);
+                }
+            }
+            // 2) 按顺序补齐/挪位
+            for (int i = 0; i < visible.size(); i++) {
+                String key = visible.get(i).getKey();
+                if (i < shownSites.size() && TextUtils.equals(shownSites.get(i).getKey(), key)) continue;
+                int old = indexOfKey(shownSites, key);
+                if (old >= 0) {
+                    shownSites.remove(old);
+                    siteAdapter.removeItems(old, 1);
+                }
+                shownSites.add(i, visible.get(i));
+                siteAdapter.add(i, visible.get(i));
+            }
+        }
+        // 3) 焦点：只有「刚打开、还没有人抢焦点」时才主动落到第一枚 chip，且只落一次
+        if (!chipFocusStarted && shownSites.size() > 0 && TextUtils.isEmpty(committedFilter) && focusIdle()) {
             chipFocusStarted = true;
+            siteRecycler.post(() -> {
+                if (shownSites.size() > 0 && focusIdle()) focusChip(0);
+            });
+        } else if (siteRecycler.hasFocus() && TextUtils.isEmpty(focusedChipKey()) && shownSites.size() > 0) {
             siteRecycler.post(() -> focusChip(0));
         }
+        // 4) 有已确定的站点时，把 chips 行滚到它上面（从详情返回不至于又从头开始）
+        scrollChipsToCommitted();
+        // 5) 结构性变化后如果焦点漂到了别的 chip 上，强制拉回原来那枚（插入/删除会让 GridView 自己挪焦点）
+        if (!TextUtils.isEmpty(keep)) {
+            int idx = indexOfKey(shownSites, keep);
+            if (idx >= 0) {
+                final int at = idx;
+                siteRecycler.post(() -> {
+                    if (!siteRecycler.hasFocus()) return;
+                    if (!TextUtils.equals(focusedChipKey(), keep)) {
+                        focusChip(at);
+                    }
+                });
+            }
+        }
+    }
+
+    /** 焦点还没落到结果/小房子之外的东西上（刚打开时用）。 */
+    private boolean focusIdle() {
+        if (dialog == null) return false;
+        View focus = dialog.getCurrentFocus();
+        return focus == null || focus == homeBtn || focus == siteRecycler;
     }
 
     private boolean sameKeys(List<Site> a, List<Site> b) {
@@ -385,12 +442,27 @@ public class SourceSearchDialog {
         return shownSites.get(pos).getKey();
     }
 
+    /** 当前真正抓着焦点的 chip（比 selectedPosition 可靠，后者会因为插入而漂）。 */
+    private String focusedChipKey() {
+        if (siteRecycler == null) return "";
+        View view = siteRecycler.getFocusedChild();
+        if (view == null) return "";
+        Object tag = view.getTag();
+        return tag instanceof String ? (String) tag : "";
+    }
+
     private void focusChip(int pos) {
         if (siteRecycler == null) return;
         siteRecycler.setSelectedPosition(Math.max(0, pos));
-        androidx.recyclerview.widget.RecyclerView.ViewHolder holder = siteRecycler.findViewHolderForAdapterPosition(Math.max(0, pos));
+        RecyclerView.ViewHolder holder = siteRecycler.findViewHolderForAdapterPosition(Math.max(0, pos));
         if (holder != null) holder.itemView.requestFocus();
         else siteRecycler.requestFocus();
+    }
+
+    private void scrollChipsToCommitted() {
+        if (siteRecycler == null || siteRecycler.hasFocus()) return;
+        int idx = indexOfKey(shownSites, committedFilter);
+        if (idx > 0 && siteRecycler.getSelectedPosition() != idx) siteRecycler.setSelectedPosition(idx);
     }
 
     /** 结果区按上：聚焦「当前这张卡所属站点」的 chip；找不到站点就回小房子。 */
@@ -411,7 +483,40 @@ public class SourceSearchDialog {
         return true;
     }
 
-    /** 结果按当前站点过滤后重画；onlyCommit 时把焦点送到第一张卡。 */
+    /** chips 行按下：确定当前 chip 的站点并进结果第一张卡。 */
+    private boolean enterResults() {
+        if (resultAdapter.size() == 0) return false;
+        String key = focusedChipKey();
+        if (TextUtils.isEmpty(key)) key = chipKeyAt(siteRecycler.getSelectedPosition());
+        if (TextUtils.isEmpty(key)) key = committedFilter;
+        if (TextUtils.isEmpty(key)) key = chipKeyAt(0);
+        // 站点没结果就别跳（否则会看到「全部站点」的卡，和参考版行为不符）
+        if (TextUtils.isEmpty(key) || !hasResult(key)) return false;
+        commit(key);
+        return true;
+    }
+
+    private void commit(String key) {
+        String old = siteFilter;
+        siteFilter = key == null ? "" : key;
+        committedFilter = siteFilter;
+        chipFocusStarted = true;
+        rebuildResults(true);
+        updateChipStates(old, siteFilter);
+    }
+
+    /** 只改这两枚 chip 的描边态，不整体重绑（重绑会把 1.08 缩放重置，看起来字体忽大忽小）。 */
+    private void updateChipStates(String oldKey, String newKey) {
+        if (siteRecycler == null || shownSites.isEmpty()) return;
+        for (int i = 0; i < shownSites.size(); i++) {
+            String key = shownSites.get(i).getKey();
+            if (!TextUtils.equals(key, oldKey) && !TextUtils.equals(key, newKey)) continue;
+            RecyclerView.ViewHolder holder = siteRecycler.findViewHolderForAdapterPosition(i);
+            if (holder != null) holder.itemView.setSelected(TextUtils.equals(key, siteFilter));
+        }
+    }
+
+    /** 结果按当前站点过滤后重画；commit 时把焦点送到第一张卡。 */
     private void rebuildResults(boolean commit) {
         if (recycler == null) return;
         resultAdapter.clear();
@@ -431,17 +536,6 @@ public class SourceSearchDialog {
         updateEmpty();
     }
 
-    private void focusFirstChip() {
-        if (siteRecycler == null) return;
-        siteRecycler.post(() -> {
-            if (shownSites.size() > 0) {
-                focusChip(0);
-            } else {
-                homeBtn.requestFocus();
-            }
-        });
-    }
-
     private void updateEmpty() {
         if (recycler == null) return;
         boolean has = resultAdapter.size() > 0;
@@ -451,7 +545,9 @@ public class SourceSearchDialog {
 
     private void updateProgress() {
         if (recycler == null) return;
-        String count = context.getString(R.string.source_search_count, all.size(), shownSites.size(), progressCurrent, progressTotal);
+        int siteCount = 0;
+        for (String key : arrived) if (SearchSiteDialog.isEnabled(key)) siteCount++;
+        String count = context.getString(R.string.source_search_count, all.size(), siteCount, progressCurrent, progressTotal);
         resultCount.setText(count);
         progress.setVisibility(finished || resultAdapter.size() > 0 ? View.GONE : View.VISIBLE);
         updateEmpty();
@@ -541,8 +637,10 @@ public class SourceSearchDialog {
         public void onUnbindViewHolder(@NonNull ViewHolder holder) {
             ItemSourceSearchBinding binding = (ItemSourceSearchBinding) holder.view.getTag();
             if (binding != null) {
-                binding.image.setImageDrawable(null);
                 binding.getRoot().setOnFocusChangeListener(null);
+                binding.getRoot().setScaleX(1f);
+                binding.getRoot().setScaleY(1f);
+                binding.image.setImageDrawable(null);
             }
         }
     }
@@ -559,42 +657,40 @@ public class SourceSearchDialog {
         public void onBindViewHolder(@NonNull ViewHolder holder, Object object) {
             Site site = (Site) object;
             TextView chip = (TextView) holder.view;
+            final String key = site.getKey();
             chip.setText(site.getName());
-            // 提交过的 chip 才显示红描边（对焦中显示实心红，由 selector 的 focused 态决定）
-            chip.setSelected(TextUtils.equals(site.getKey(), committedFilter));
-            // 261124 f33 / pr3.i(recycler, 1.08f)：chip 对焦放大 1.08
-            boolean big = chip.hasFocus() || chip.isSelected();
-            scale(chip, big ? 1.08f : 1f, false);
+            chip.setTag(key);
+            // 描边态跟着「当前站点」走（对焦的那枚同时也是当前站点，看起来就只有一枚高亮）
+            chip.setSelected(TextUtils.equals(key, siteFilter));
+            // 只有对焦的那枚放大 1.08；其余一律 1.0（否则字体大小不统一）
+            chip.setScaleX(1f);
+            chip.setScaleY(1f);
+            if (chip.hasFocus()) chip.post(() -> scale(chip, 1.08f, false));
             chip.setOnFocusChangeListener((v, hasFocus) -> {
-                scale(v, hasFocus || v.isSelected() ? 1.08f : 1f, true);
+                scale(v, hasFocus ? 1.08f : 1f, true);
                 if (hasFocus) {
-                    // 焦点即预览：结果立刻按该站点过滤，焦点不动
-                    if (!TextUtils.equals(siteFilter, site.getKey())) {
-                        siteFilter = site.getKey();
+                    chipFocusStarted = true;
+                    if (!TextUtils.equals(siteFilter, key)) {
+                        String old = siteFilter;
+                        siteFilter = key;
                         rebuildResults(false);
+                        updateChipStates(old, key);
                     }
                 } else {
-                    // 离开 chips 行则回滚到已提交的站点
+                    // 离开 chips 行则回滚到上次确定的站点（移动到另一枚 chip 时会被它的 hasFocus 覆盖）
                     siteRecycler.removeCallbacks(rollback);
-                    siteRecycler.postDelayed(rollback, 60);
+                    siteRecycler.postDelayed(rollback, 80);
                 }
             });
-            // 按确定才提交，并把焦点送到结果第一张卡
-            chip.setOnClickListener(v -> commit(site.getKey()));
+            // 按确定也等于确定该站点，并把焦点送到结果第一张卡
+            chip.setOnClickListener(v -> commit(key));
         }
 
         @Override
         public void onUnbindViewHolder(@NonNull ViewHolder holder) {
             holder.view.setOnFocusChangeListener(null);
+            holder.view.setScaleX(1f);
+            holder.view.setScaleY(1f);
         }
-    }
-
-    private void commit(String key) {
-        siteFilter = key == null ? "" : key;
-        committedFilter = siteFilter;
-        chipFocusStarted = true;
-        rebuildResults(true);
-        // chips 重新绑定一次，让「已提交」的描边态立刻反映出来
-        if (siteAdapter != null) siteAdapter.notifyArrayItemRangeChanged(0, siteAdapter.size());
     }
 }
