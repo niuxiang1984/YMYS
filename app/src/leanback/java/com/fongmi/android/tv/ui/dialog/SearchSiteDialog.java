@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -22,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.ui.helper.MouseSupport;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.ArrayList;
@@ -101,7 +103,9 @@ public class SearchSiteDialog {
             params.width = ResUtil.dp2px(PANEL_WIDTH_DP);
             params.height = WindowManager.LayoutParams.MATCH_PARENT;
             params.dimAmount = 0.3f;
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            // 面板是右对齐、只占一窄条的窗口，点左边空白属于「窗口外」，普通窗口收不到这个触摸，
+            // 必须显式要 WATCH_OUTSIDE_TOUCH，否则鼠标点空白关不掉。
+            params.flags |= WindowManager.LayoutParams.FLAG_DIM_BEHIND | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
             window.setAttributes(params);
             window.setLayout(params.width, params.height);
         }
@@ -129,7 +133,12 @@ public class SearchSiteDialog {
         });
         dialog.show();
         window = dialog.getWindow();
-        if (window != null) window.setLayout(ResUtil.dp2px(PANEL_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT);
+        if (window != null) {
+            window.setLayout(ResUtil.dp2px(PANEL_WIDTH_DP), WindowManager.LayoutParams.MATCH_PARENT);
+            // 鼠标 hover 也要能移动面板里的焦点
+            MouseSupport.install(window.getDecorView());
+            MouseSupport.enableTouchFocus(window.getDecorView(), () -> dialog.dismiss());
+        }
     }
 
     private boolean onActionKey(View v, int keyCode, KeyEvent event) {

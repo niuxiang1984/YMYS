@@ -26,6 +26,7 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ItemSourceSearchBinding;
 import com.fongmi.android.tv.ui.custom.TypingDotsView;
+import com.fongmi.android.tv.ui.helper.MouseSupport;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -230,6 +231,9 @@ public class SourceSearchDialog {
             return false;
         });
         dialog.show();
+        // 弹窗是独立窗口，Activity 的 dispatchGenericMotionEvent 管不到它，单独挂鼠标 hover / 按下聚焦
+        MouseSupport.install(dialog);
+        MouseSupport.enableTouchFocus(dialog.getWindow() == null ? null : dialog.getWindow().getDecorView(), null);
         // 打开时先把焦点放稳（chips 还没出来就先落在小房子，第一批量结果到了再移到第一枚 chip）
         siteRecycler.post(() -> {
             if (shownSites.size() > 0) focusChip(0);

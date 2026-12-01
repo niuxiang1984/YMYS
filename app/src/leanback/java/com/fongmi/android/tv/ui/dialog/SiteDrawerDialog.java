@@ -19,6 +19,7 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.ui.adapter.SiteDrawerAdapter;
+import com.fongmi.android.tv.ui.helper.MouseSupport;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +56,9 @@ public class SiteDrawerDialog {
             window.setWindowAnimations(R.style.Animation_V2_SiteDrawer);
         }
         View panel = dialog.findViewById(R.id.drawerPanel);
+        // 面板本身吃掉点击，别让点面板空白也当成"点外面"
+        panel.setOnClickListener(v -> {
+        });
         panel.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() == KeyEvent.ACTION_DOWN && (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE)) {
                 dialog.dismiss();
@@ -86,6 +90,20 @@ public class SiteDrawerDialog {
             return false;
         });
         dialog.show();
+        Window shown = dialog.getWindow();
+        if (shown != null) {
+            // show 之前设的 MATCH_PARENT 会被主题属性覆盖回去，抽屉窗口只有面板那么宽，
+            // 左边的空白就落到了 Activity 上、点不到抽屉。这里补一次，让窗口真的铺满全屏。
+            shown.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            shown.addFlags(WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
+            View decor = shown.getDecorView();
+            // 窗口铺满后，左边空白就在这个窗口里；点根布局（全屏那层）即关，面板自己会吃掉点击
+            View root = dialog.findViewById(R.id.drawerRoot);
+            if (root != null) root.setOnClickListener(v -> dialog.dismiss());
+            decor.setOnClickListener(v -> dialog.dismiss());
+            MouseSupport.enableTouchFocus(decor, () -> dialog.dismiss());
+            MouseSupport.install(decor);
+        }
         int index = adapter.indexOf(selectedKey);
         recycler.post(() -> {
             if (index >= 0) ((LinearLayoutManager) recycler.getLayoutManager()).scrollToPositionWithOffset(index, 0);

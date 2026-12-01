@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 261124 右侧抽屉：全屏透明，右侧一列站点（宽由代码按屏宽 0.21 计算），焦点项白底黑字 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/drawerRoot"
     android:layout_width="fill_parent"
     android:layout_height="fill_parent"
     android:clipChildren="false"

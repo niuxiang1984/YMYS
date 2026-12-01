@@ -246,6 +246,16 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             refreshHome();
         };
         mBinding.homeBtn.setOnClickListener(v -> handleHomeTap());
+        // 鼠标/触屏长按也走「刷新首页」（遥控长按走下面 key 分支的 repeat 判定）
+        mBinding.homeBtn.setOnLongClickListener(v -> {
+            if (mHomeLongPressed) return true;
+            mHomeLongPressed = true;
+            mHandler.removeCallbacks(mHomeSingleClick);
+            mHandler.removeCallbacks(mHomeLongClick);
+            mLastHomeUp = 0;
+            refreshHome();
+            return true;
+        });
         mBinding.homeBtn.setOnKeyListener((v, keyCode, event) -> {
             if (keyCode != KeyEvent.KEYCODE_DPAD_CENTER && keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -281,6 +291,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
      * 否则延迟 420ms 弹右侧站点抽屉。
      */
     private void handleHomeTap() {
+        // 长按结束时系统还会补一次 click，这里吃掉，别又多弹一次面板
+        if (mHomeLongPressed) {
+            mHomeLongPressed = false;
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         if (now - mLastHomeUp <= HOME_DOUBLE_CLICK) {
             mLastHomeUp = 0;
@@ -837,13 +852,25 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         SpannableStringBuilder sb = new SpannableStringBuilder();
         String year = info != null && !TextUtils.isEmpty(info.date) ? info.date.substring(0, Math.min(4, info.date.length())) : vod.getYear();
         appendPart(sb, year);
-        appendPart(sb, vod.getRemarks());
+        // 261124：这一段是「更新至N集 / 全N集」（TMDB 的 number_of_episodes + status）。
+        // 之前直接塞站点 remarks，才会出现「评分：7.9」这种把评分顶到第一行的写法。
+        String episodes = info == null ? "" : info.episodesText;
+        if (TextUtils.isEmpty(episodes)) episodes = episodesFromRemarks(vod.getRemarks());
+        appendPart(sb, episodes);
         String type = vod.getTypeName();
         if (TextUtils.isEmpty(type) && info != null) type = info.genre;
         appendPart(sb, type);
         if (info != null && info.vote > 0) appendScore(sb, R.drawable.ic_tmdb_logo, info.vote);
         if (info != null && info.douban > 0) appendScore(sb, R.drawable.ic_douban_dou, info.douban);
         return sb;
+    }
+
+    /** TMDB 没给集数时，退站点备注里真正的集数（含「集/期/季/全/完结」才用，别把「评分：7.9」「HD」捎上）。 */
+    private String episodesFromRemarks(String remarks) {
+        if (TextUtils.isEmpty(remarks)) return "";
+        String value = remarks.trim();
+        if (value.contains("集") || value.contains("期") || value.contains("季") || value.contains("全") || value.contains("完结")) return value;
+        return "";
     }
 
     private void appendPart(SpannableStringBuilder sb, String value) {

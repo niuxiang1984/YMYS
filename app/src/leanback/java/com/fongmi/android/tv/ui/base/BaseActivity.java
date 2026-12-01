@@ -29,6 +29,7 @@ import com.fongmi.android.tv.server.process.ApkUrlPush;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.theme.ThemeController;
 import com.fongmi.android.tv.ui.custom.CustomWallView;
+import com.fongmi.android.tv.ui.helper.MouseSupport;
 import com.fongmi.android.tv.ui.helper.TouchOptimizationHelper;
 import com.fongmi.android.tv.utils.Util;
 
@@ -122,6 +123,16 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     protected void initView(Bundle savedInstanceState) {
+    }
+
+    /**
+     * 鼠标支持：hover 到哪个可聚焦控件就把焦点挪过去（电视上是遥控的方向键移动）。
+     * 放在 Activity 层拦，是因为 grid/卡片的 GenericMotion 会先被自己吃掉，冒泡到不了根。
+     */
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        if (MouseSupport.hover(getWindow() == null ? null : getWindow().getDecorView(), event)) return true;
+        return super.dispatchGenericMotionEvent(event);
     }
 
     protected void initEvent() {

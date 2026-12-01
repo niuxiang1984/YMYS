@@ -34,7 +34,7 @@ public final class HeroArtworkResolver {
     /** hero 需要展示的全部字段，字段为空表示 TMDB 没给。 */
     public static final class HeroInfo {
 
-        public static final HeroInfo EMPTY = new HeroInfo("", "", "", "", "", "", "", 0, 0, "", 0);
+        public static final HeroInfo EMPTY = new HeroInfo("", "", "", "", "", "", "", 0, 0, "", 0, "");
 
         public final String backdrop;
         public final String logo;
@@ -47,8 +47,10 @@ public final class HeroArtworkResolver {
         public final double douban;
         public final String doubanTitle;
         public final int episodes;
+        /** 首页首行第二段：TMDB 的「更新至N集 / 全N集」，电影或 TMDB 没给时为空。 */
+        public final String episodesText;
 
-        public HeroInfo(String backdrop, String logo, String poster, String overview, String date, String genre, String mediaType, double vote, double douban, String doubanTitle, int episodes) {
+        public HeroInfo(String backdrop, String logo, String poster, String overview, String date, String genre, String mediaType, double vote, double douban, String doubanTitle, int episodes, String episodesText) {
             this.backdrop = backdrop;
             this.logo = logo;
             this.poster = poster;
@@ -60,10 +62,11 @@ public final class HeroArtworkResolver {
             this.douban = douban;
             this.doubanTitle = doubanTitle;
             this.episodes = episodes;
+            this.episodesText = episodesText == null ? "" : episodesText;
         }
 
         public HeroInfo withDouban(double douban, String doubanTitle) {
-            return new HeroInfo(backdrop, logo, poster, overview, date, genre, mediaType, vote, douban, doubanTitle, episodes);
+            return new HeroInfo(backdrop, logo, poster, overview, date, genre, mediaType, vote, douban, doubanTitle, episodes, episodesText);
         }
     }
 
@@ -208,7 +211,7 @@ public final class HeroArtworkResolver {
     private HeroInfo fromItem(TmdbItem item) {
         String poster = item == null || item.getPosterUrl() == null ? "" : item.getPosterUrl();
         String mediaType = item == null ? "" : item.getMediaType();
-        return new HeroInfo("", "", poster, "", "", "", mediaType, 0, 0, "", 0);
+        return new HeroInfo("", "", poster, "", "", "", mediaType, 0, 0, "", 0, "");
     }
 
     private HeroInfo fromDetail(TmdbItem item, JsonObject detail, TmdbConfig config) {
@@ -227,7 +230,24 @@ public final class HeroArtworkResolver {
         String mediaType = item.getMediaType();
         double vote = number(detail, "vote_average");
         int episodes = integer(detail, "number_of_episodes");
-        return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes);
+        return new HeroInfo(isEmpty(backdrop) ? "" : backdrop, logo, poster, overview, date, genre, mediaType, vote, 0, "", episodes, episodesText(mediaType, detail, episodes));
+    }
+
+    /**
+     * 照 261124 的 vg3.h：剧集用 TMDB 的 number_of_episodes + status 生成首页首行的集数文案。
+     *
+     * <p>status=Ended → 「全N集」；连载中 → 「更新至 latest(last_episode_to_air 的集号)N集」；
+     * 电影没有集数，返回空串（这一段就不显示，也不拿站点的「评分：x.x」来凑）。
+     */
+    private String episodesText(String mediaType, JsonObject detail, int episodes) {
+        if (!"tv".equalsIgnoreCase(mediaType)) return "";
+        if ("Ended".equals(string(detail, "status"))) return episodes > 0 ? "全" + episodes + "集" : "";
+        JsonElement last = detail.has("last_episode_to_air") ? detail.get("last_episode_to_air") : null;
+        if (last != null && last.isJsonObject()) {
+            int number = integer(last.getAsJsonObject(), "episode_number");
+            if (number > 0) return "更新至" + number + "集";
+        }
+        return episodes > 0 ? "更新至" + episodes + "集" : "";
     }
 
     /**
