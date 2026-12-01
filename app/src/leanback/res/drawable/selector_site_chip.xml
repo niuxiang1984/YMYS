@@ -1,48 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 261124 selector_site_item_background：focused = 红实心胶囊（文字黑白反转）
-     selected = 红描边胶囊（焦点已经移到结果卡）；默认 = 半透明白胶囊 -->
+<!-- 搜索站点胶囊：单一背景随状态切换（与长按搜索的站点面板同一套逻辑）
+     focused = 红实心胶囊；其余 = 33% 半透明白胶囊。
+     尺寸对齐 261124：35dp 高、28dp 圆角（胶囊）、水平 padding 12dp、文字 14sp -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item android:state_focused="true">
-        <inset
-            android:insetLeft="2dp"
-            android:insetRight="2dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp">
-            <shape android:shape="rectangle">
-                <corners android:radius="28dp" />
-                <solid android:color="@color/search_input_ring" />
-            </shape>
-        </inset>
-    </item>
-
-    <item android:state_selected="true">
-        <inset
-            android:insetLeft="2dp"
-            android:insetRight="2dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp">
-            <shape android:shape="rectangle">
-                <corners android:radius="28dp" />
-                <solid android:color="@android:color/transparent" />
-                <stroke
-                    android:width="1.5dp"
-                    android:color="@color/search_input_ring" />
-            </shape>
-        </inset>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="#E81722" />
+        </shape>
     </item>
 
     <item>
-        <inset
-            android:insetLeft="2dp"
-            android:insetRight="2dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp">
-            <shape android:shape="rectangle">
-                <corners android:radius="28dp" />
-                <solid android:color="#2BFFFFFF" />
-            </shape>
-        </inset>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="#55FFFFFF" />
+        </shape>
     </item>
 
 </selector>
