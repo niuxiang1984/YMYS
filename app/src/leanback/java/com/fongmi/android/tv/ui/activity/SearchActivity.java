@@ -210,8 +210,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
                 getWord(s.toString());
             }
         });
-        // 261124：输入框常态无框、聚焦时 1dp 红框（CustomSearchView 的 isFocused() 恒 true，不能用 state 选择器）
-        mBinding.keyword.setOnFocusChangeListener((v, hasFocus) -> mBinding.keyword.setBackgroundResource(hasFocus ? R.drawable.shape_search_input_focused : R.drawable.shape_search_input_normal));
         mBinding.mic.setOnClickListener(v -> onSearch());
     }
 
@@ -223,9 +221,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
-        // 261124：历史最多两行、建议最多三行，行高 35dp（item 34dp + 1dp 行距，留足字形下沿）
-        mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(35 * 2));
-        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(35 * 3));
+        // 行高 27dp（胶囊 26dp + 1dp 行距）：历史三行、建议三行
+        mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(27 * 3));
+        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(27 * 3));
     }
 
 

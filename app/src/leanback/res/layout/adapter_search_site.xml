@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 261124 搜索站点胶囊：单层胶囊，背景随状态切换（与长按搜索的站点面板同一套逻辑）
-     聚焦 = 红实心胶囊；其余 = 33% 半透明白胶囊。
-     尺寸对齐 261124：高 35dp、文字 14sp、水平 padding 12dp、胶囊圆角 -->
+<!-- 搜索结果站点胶囊：与首页分类行同款（selector_type_chip）
+     聚焦 = 红渐变实心胶囊；焦点移到卡片后 = 红描边空心胶囊（selected）；其余 = 深底黑胶囊 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/chip"
     android:layout_width="wrap_content"
-    android:layout_height="35dp"
+    android:layout_height="26dp"
     android:layout_marginEnd="8dp"
     android:focusable="true"
     android:focusableInTouchMode="true">
@@ -15,18 +14,16 @@
         android:id="@+id/text"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:background="@drawable/selector_site_chip"
+        android:background="@drawable/selector_type_chip"
         android:duplicateParentState="true"
         android:ellipsize="marquee"
         android:gravity="center"
         android:includeFontPadding="false"
         android:marqueeRepeatLimit="marquee_forever"
         android:minWidth="44dp"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
         android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="14sp"
+        android:textColor="@color/selector_type_text"
+        android:textSize="13sp"
         tools:text="全部" />
 
 </FrameLayout>

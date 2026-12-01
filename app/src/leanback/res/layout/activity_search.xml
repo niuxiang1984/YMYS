@@ -76,13 +76,13 @@
                         android:letterSpacing="0.02"
                         android:maxLength="255"
                         android:nextFocusDown="@id/keyboard"
+                        android:nextFocusRight="@id/recordRecycler"
                         android:paddingStart="14dp"
                         android:paddingEnd="14dp"
                         android:singleLine="true"
                         android:textColor="@color/white"
                         android:textColorHint="@color/white"
-                        android:textCursorDrawable="@drawable/shape_cursor"
-                        android:textSize="20sp" />
+                        android:textSize="16sp" />
 
                     <ImageView
                         android:id="@+id/mic"
@@ -95,6 +95,7 @@
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:nextFocusDown="@id/keyboard"
+                        android:nextFocusRight="@id/recordRecycler"
                         android:padding="8dp"
                         android:src="@drawable/ic_keyboard_search" />
 
@@ -105,6 +106,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
+                    android:nextFocusRight="@id/wordRecycler"
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:overScrollMode="never"
@@ -166,17 +168,18 @@
                         <FrameLayout
                             android:id="@+id/recordFrame"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:clipChildren="true"
-                            android:clipToPadding="true">
+                            android:layout_height="81dp"
+                            android:clipChildren="false"
+                            android:clipToPadding="false">
 
                             <com.fongmi.android.tv.ui.custom.MaxHeightRecyclerView
                                 android:id="@+id/recordRecycler"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:layout_marginStart="-6dp"
-                                android:clipChildren="true"
-                                android:clipToPadding="true"
+                                android:nextFocusLeft="@id/keyboard"
+                                android:clipChildren="false"
+                                android:clipToPadding="false"
                                 android:overScrollMode="never"
                                 tools:itemCount="6"
                                 tools:listitem="@layout/adapter_search_record" />
@@ -213,17 +216,18 @@
                     <FrameLayout
                         android:id="@+id/wordFrame"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:clipChildren="true"
-                        android:clipToPadding="true">
+                        android:layout_height="81dp"
+                        android:clipChildren="false"
+                        android:clipToPadding="false">
 
                         <com.fongmi.android.tv.ui.custom.MaxHeightRecyclerView
                             android:id="@+id/wordRecycler"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:layout_marginStart="-6dp"
-                            android:clipChildren="true"
-                            android:clipToPadding="true"
+                            android:nextFocusLeft="@id/keyboard"
+                            android:clipChildren="false"
+                            android:clipToPadding="false"
                             android:overScrollMode="never"
                             tools:itemCount="10"
                             tools:listitem="@layout/adapter_search_word" />

@@ -33,6 +33,7 @@ public class WordAdapter extends BaseDiffAdapter<Word.Data, WordAdapter.ViewHold
         Word.Data item = getItem(position);
         holder.binding.text.setText(item.getTitle());
         holder.binding.text.setOnClickListener(v -> listener.onItemClick(item.getTitle()));
+        holder.binding.text.setOnFocusChangeListener((v, hasFocus) -> v.animate().scaleX(hasFocus ? 1.08f : 1f).scaleY(hasFocus ? 1.08f : 1f).setDuration(150).start());
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {

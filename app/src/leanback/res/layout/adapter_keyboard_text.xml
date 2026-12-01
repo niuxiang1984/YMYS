@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 键盘字母键：28×40dp（7 列 × 5 行，整块接近正方形，底边落在屏幕垂直中线）。
+     用 TextView 而不是 MaterialTextView，避免 Material 主题的 48dp 最小高度把行高撑开 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/text"
-    android:layout_width="35dp"
-    android:layout_height="24dp"
+    android:layout_width="28dp"
+    android:layout_height="33dp"
     android:background="@drawable/selector_keyboard"
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:gravity="center"
+    android:includeFontPadding="false"
+    android:minHeight="0dp"
+    android:minWidth="0dp"
     android:textColor="?attr/webhtvColorOnWallpaper"
     android:textSize="16sp"
     tools:text="0" />

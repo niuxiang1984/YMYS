@@ -68,6 +68,7 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
         String text = mItems.get(position);
         holder.binding.text.setText(text);
         holder.binding.text.setOnClickListener(v -> listener.onItemClick(text));
+        holder.binding.text.setOnFocusChangeListener((v, hasFocus) -> v.animate().scaleX(hasFocus ? 1.08f : 1f).scaleY(hasFocus ? 1.08f : 1f).setDuration(150).start());
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder implements View.OnLongClickListener {
