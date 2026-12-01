@@ -382,10 +382,10 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
             public boolean onItemKey(int position, int keyCode, KeyEvent event) {
                 return false;
             }
-        }, ResUtil.dp2px(117), ResUtil.dp2px(168), false);
+        }, ResUtil.dp2px(80), ResUtil.dp2px(112), false);
         mBinding.resultRecycler.setItemAnimator(null);
         mBinding.resultRecycler.setLayoutManager(new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false));
-        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(12));
+        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(4));
         mBinding.resultRecycler.setAdapter(mResultAdapter);
         mChipAdapter = new ChipAdapter();
         mBinding.siteRecycler.setItemAnimator(null);

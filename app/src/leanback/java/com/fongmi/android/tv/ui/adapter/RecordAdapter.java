@@ -47,6 +47,8 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
     public void add(String item) {
         checkToAdd(item);
         notifyDataSetChanged();
+        // 每次搜索都要落盘，否则退出搜索页再进来只剩上一次持久化的那一条
+        Setting.putKeyword(App.gson().toJson(mItems));
         listener.onDataChanged(getItemCount());
     }
 

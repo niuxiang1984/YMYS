@@ -73,7 +73,7 @@
                     android:textColor="@color/white"
                     android:textColorHint="@color/white"
                     android:textCursorDrawable="@drawable/shape_cursor"
-                    android:textSize="24sp" />
+                    android:textSize="20sp" />
 
                 <ImageView
                     android:id="@+id/mic"
@@ -148,7 +148,7 @@
                             android:layout_marginStart="8dp"
                             android:text="@string/search_record"
                             android:textColor="@color/white"
-                            android:textSize="24sp"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
 
                     </androidx.appcompat.widget.LinearLayoutCompat>
@@ -157,7 +157,7 @@
                     <FrameLayout
                         android:id="@+id/recordFrame"
                         android:layout_width="match_parent"
-                        android:layout_height="62dp"
+                        android:layout_height="68dp"
                         android:clipChildren="true"
                         android:clipToPadding="true">
 
@@ -195,7 +195,7 @@
                         android:layout_marginStart="8dp"
                         android:text="@string/search_hot"
                         android:textColor="@color/white"
-                        android:textSize="24sp"
+                        android:textSize="20sp"
                         android:textStyle="bold" />
 
                 </androidx.appcompat.widget.LinearLayoutCompat>
@@ -204,7 +204,7 @@
                 <FrameLayout
                     android:id="@+id/wordFrame"
                     android:layout_width="match_parent"
-                    android:layout_height="93dp"
+                    android:layout_height="99dp"
                     android:clipChildren="true"
                     android:clipToPadding="true">
 
@@ -287,9 +287,9 @@
                             android:clipChildren="false"
                             android:clipToPadding="false"
                             android:overScrollMode="never"
-                            android:paddingStart="8dp"
+                            android:paddingStart="2dp"
                             android:paddingTop="2dp"
-                            android:paddingEnd="8dp"
+                            android:paddingEnd="2dp"
                             android:paddingBottom="4dp"
                             tools:itemCount="8"
                             tools:listitem="@layout/adapter_search" />

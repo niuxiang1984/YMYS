@@ -1,24 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- chip 外层圈：聚焦 / 已选中 = 红描边，普通 = 半透明白胶囊 -->
+<!-- chip 外层圈：只有被聚焦时才有红描边（描边紧贴内层红实心，一起跟随焦点）；
+     其它状态（包括已确认的站点）都是半透明白胶囊，与 261124 一致 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <corners android:radius="28dp" />
-            <solid android:color="@android:color/transparent" />
+            <solid android:color="#A8070F" />
             <stroke
                 android:width="1.5dp"
-                android:color="@color/search_input_ring" />
-        </shape>
-    </item>
-
-    <item android:state_selected="true">
-        <shape android:shape="rectangle">
-            <corners android:radius="28dp" />
-            <solid android:color="@android:color/transparent" />
-            <stroke
-                android:width="1.5dp"
-                android:color="@color/search_input_ring" />
+                android:color="#A8070F" />
         </shape>
     </item>
 
