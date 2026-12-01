@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 键盘键底：常态 20% 黑圆角块，聚焦 = 红色实心胶囊（要求与首页分类行 chip 同款红色实心） -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/shape_keyboard_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/shape_keyboard_focused_red" android:state_focused="true" />
     <item android:drawable="@drawable/shape_keyboard_normal" />
 </selector>

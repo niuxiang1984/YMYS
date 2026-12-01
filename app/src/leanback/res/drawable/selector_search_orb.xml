@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 261124 搜索圆钮：常态透明底（只有白色放大镜），聚焦/按下才是主题红胶囊 -->
+<!-- 搜索圆钮（放大镜）：常态主题蓝圆底 + 白色放大镜，聚焦/按下主题红圆底。
+     原先常态是全透明圆圈，在深色模糊壁纸上根本看不见「放大镜」按钮，改成实心蓝圆后常显。 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item android:state_focused="true">
@@ -14,10 +15,6 @@
         </shape>
     </item>
 
-    <item>
-        <shape android:shape="oval">
-            <solid android:color="@android:color/transparent" />
-        </shape>
-    </item>
+    <item android:drawable="@drawable/shape_mic_orb" />
 
 </selector>

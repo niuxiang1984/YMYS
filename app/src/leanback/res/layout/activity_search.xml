@@ -59,19 +59,23 @@
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <com.fongmi.android.tv.ui.custom.CustomSearchView
                         android:id="@+id/keyword"
-                        android:layout_width="205dp"
+                        android:layout_width="0dp"
                         android:layout_height="30dp"
-                        android:background="@drawable/shape_search_input_normal"
+                        android:layout_weight="1"
+                        android:background="@drawable/selector_search_input"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:gravity="center_vertical"
                         android:hint="@string/search_keyword"
                         android:imeOptions="actionDone"
+                        android:textCursorDrawable="@null"
                         android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
                         android:letterSpacing="0.02"
                         android:maxLength="255"
@@ -96,7 +100,8 @@
                         android:focusableInTouchMode="true"
                         android:nextFocusDown="@id/keyboard"
                         android:nextFocusRight="@id/recordRecycler"
-                        android:padding="8dp"
+                        android:padding="7dp"
+                        android:scaleType="centerInside"
                         android:src="@drawable/ic_keyboard_search" />
 
                 </androidx.appcompat.widget.LinearLayoutCompat>
@@ -105,7 +110,7 @@
                     android:id="@+id/keyboard"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="11dp"
                     android:nextFocusRight="@id/wordRecycler"
                     android:clipChildren="false"
                     android:clipToPadding="false"
@@ -176,7 +181,6 @@
                                 android:id="@+id/recordRecycler"
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:layout_marginStart="-6dp"
                                 android:nextFocusLeft="@id/keyboard"
                                 android:clipChildren="false"
                                 android:clipToPadding="false"
@@ -224,7 +228,6 @@
                             android:id="@+id/wordRecycler"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:layout_marginStart="-6dp"
                             android:nextFocusLeft="@id/keyboard"
                             android:clipChildren="false"
                             android:clipToPadding="false"

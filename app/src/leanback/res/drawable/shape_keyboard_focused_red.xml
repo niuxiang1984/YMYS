@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 键盘键聚焦：红色实心胶囊（与首页分类行 chip 同色系，红渐变 + 2dp 红描边） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="8dp" />
+            <stroke
+                android:width="2dip"
+                android:color="#4de50914" />
+        </shape>
+    </item>
+
+    <item
+        android:bottom="1dip"
+        android:left="1dip"
+        android:right="1dip"
+        android:top="1dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="8dp" />
+            <gradient
+                android:angle="315"
+                android:endColor="#ffff6b6b"
+                android:startColor="#ffe50914"
+                android:type="linear" />
+        </shape>
+    </item>
+
+</layer-list>

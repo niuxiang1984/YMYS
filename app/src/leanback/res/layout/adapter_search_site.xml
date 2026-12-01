@@ -1,29 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 搜索结果站点胶囊：与首页分类行同款（selector_type_chip）
-     聚焦 = 红渐变实心胶囊；焦点移到卡片后 = 红描边空心胶囊（selected）；其余 = 深底黑胶囊 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 搜索结果站点胶囊：结构、高度、字号、内边距全部与首页分类行（adapter_type.xml）一致，
+     1:1 用 selector_type_chip —— 常态深底黑胶囊 / 选中黑40底+红描边 / 聚焦红渐变实心胶囊。
+     单 TextView 作为根（原来外面套 FrameLayout 会让实际高度与首页分类行差一点）。 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/chip"
+    android:id="@+id/text"
     android:layout_width="wrap_content"
     android:layout_height="26dp"
     android:layout_marginEnd="8dp"
+    android:background="@drawable/selector_type_chip"
+    android:ellipsize="marquee"
     android:focusable="true"
-    android:focusableInTouchMode="true">
-
-    <TextView
-        android:id="@+id/text"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:background="@drawable/selector_type_chip"
-        android:duplicateParentState="true"
-        android:ellipsize="marquee"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:marqueeRepeatLimit="marquee_forever"
-        android:minWidth="44dp"
-        android:singleLine="true"
-        android:textColor="@color/selector_type_text"
-        android:textSize="13sp"
-        tools:text="全部" />
-
-</FrameLayout>
+    android:focusableInTouchMode="true"
+    android:gravity="center"
+    android:includeFontPadding="false"
+    android:marqueeRepeatLimit="marquee_forever"
+    android:minHeight="0dp"
+    android:minWidth="44dp"
+    android:singleLine="true"
+    android:textColor="@color/selector_type_text"
+    android:textSize="13sp"
+    tools:text="全部" />

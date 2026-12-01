@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索输入框底：常态 8% 白底无描边，聚焦时 1.5dp 主题红描边（红线边框） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:drawable="@drawable/shape_search_input_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/shape_search_input_normal" />
+
+</selector>

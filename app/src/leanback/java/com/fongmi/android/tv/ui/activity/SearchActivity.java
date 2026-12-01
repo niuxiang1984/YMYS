@@ -191,6 +191,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     protected void initView(Bundle savedInstanceState) {
         mCurrentSite = !TextUtils.isEmpty(getSiteKey());
         CustomKeyboard.init(this, mBinding);
+        // 搜索框不许闪：关掉光标（光标闪烁同样算「闪」），配合 CustomSearchView 里已删掉的呼吸动效
+        mBinding.keyword.setCursorVisible(false);
         setRecyclerView();
         setResultView();
         checkKeyword();
@@ -598,6 +600,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         }
         updateChipStates();
         if (!focusFirst(mBinding.resultRecycler)) focusFirstChip();
+        // 焦点已经离开站点行，再刷一次：这时才在选中的站点上留红线空心框
+        mBinding.siteRecycler.post(this::updateChipStates);
     }
 
     private List<Vod> filterVods(String key) {
@@ -607,10 +611,14 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private void updateChipStates() {
+        // 焦点还在站点行里时，红胶囊跟着焦点走，选中站点不画红描边；
+        // 只有焦点下移到卡片（实心胶囊消失）之后，选中的站点才留一个红线空心框。
+        boolean rowFocused = mBinding.siteRecycler.hasFocus();
         for (int i = 0; i < mBinding.siteRecycler.getChildCount(); i++) {
             View child = mBinding.siteRecycler.getChildAt(i);
             int position = mBinding.siteRecycler.getChildAdapterPosition(child);
-            child.setSelected(position >= 0 && position < mChips.size() && mChips.get(position).key.equals(mConfirmedKey));
+            boolean confirmed = position >= 0 && position < mChips.size() && mChips.get(position).key.equals(mConfirmedKey);
+            child.setSelected(!rowFocused && confirmed);
         }
     }
 
@@ -670,11 +678,12 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             Chip chip = mChips.get(position);
             holder.binding.text.setText(chip.name);
-            holder.binding.getRoot().setSelected(chip.key.equals(mConfirmedKey));
-            // 焦点落到哪个站点就展示哪个站点的结果：实心胶囊 + 描边圈一起跟着焦点走（261124 行为）
+            // 焦点还在站点行时红胶囊跟着焦点走，选中态只留给「焦点已下移到卡片」的情况
+            holder.binding.getRoot().setSelected(!mBinding.siteRecycler.hasFocus() && chip.key.equals(mConfirmedKey));
+            // 焦点落到哪个站点就展示哪个站点的结果
             holder.binding.getRoot().setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) selectChip(chip.key);
-                else updateChipStates();
+                updateChipStates();
             });
             holder.binding.getRoot().setOnClickListener(v -> confirmChip(chip.key));
             holder.binding.getRoot().setOnKeyListener((v, keyCode, event) -> {
@@ -770,8 +779,10 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) showDialog();
-        if (mResultShown && event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
-            collapseResult();
+        // 不管当前有没有结果，一次返回就直接退出搜索页（原先有结果时第一次只收结果区，要按两次）
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (mViewModel != null) mViewModel.stopSearch();
+            finish();
             return true;
         }
         if (KeyUtil.isActionDown(event) && findFocus(event)) return true;
@@ -872,12 +883,19 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
             return true;
         }
         if (KeyUtil.isLeftKey(event) && isFirstInRow(mBinding.keyboard, item)) return true;
-        return KeyUtil.isDownKey(event) && isLastRow(mBinding.keyboard, item);
+        // 键盘最后一行再按下：有结果就直接跳到站点行（红胶囊落过去），没结果才吃掉按键
+        if (KeyUtil.isDownKey(event) && isLastRow(mBinding.keyboard, item)) {
+            return mResultShown ? focusFirstChip() : true;
+        }
+        return false;
     }
 
     private boolean handleWordKey(KeyEvent event, View item) {
         if (KeyUtil.isRightKey(event)) return isLastInRow(mBinding.wordRecycler, item);
-        if (KeyUtil.isDownKey(event)) return isLastRow(mBinding.wordRecycler, item);
+        // 建议区最后一行再按下：有结果就跳到站点行
+        if (KeyUtil.isDownKey(event) && isLastRow(mBinding.wordRecycler, item)) {
+            return mResultShown ? focusFirstChip() : true;
+        }
         if (KeyUtil.isUpKey(event) && isFirstRow(mBinding.wordRecycler, item)) {
             if (mBinding.recordLayout.getVisibility() == View.VISIBLE) {
                 View child = findNearestInLastRow(mBinding.recordRecycler, item.getLeft());
@@ -979,7 +997,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     protected void onResume() {
         super.onResume();
+        mBinding.mic.setVisibility(View.VISIBLE);
         mBinding.mic.setFocusable(true);
+        mBinding.keyword.setCursorVisible(false);
         if (mResultShown) {
             boolean restored = mConfirmedKey != null && focusFirst(mBinding.resultRecycler);
             if (!restored) mBinding.siteRecycler.post(this::focusFirstChip);
