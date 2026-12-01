@@ -223,9 +223,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
-        // 261124：历史固定占两行高、建议固定占三行高，行高 31dp
-        mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(31 * 2));
-        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(31 * 3));
+        // 261124：历史最多两行、建议最多三行，行高 35dp（item 34dp + 1dp 行距，留足字形下沿）
+        mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(35 * 2));
+        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(35 * 3));
     }
 
 
@@ -382,10 +382,10 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
             public boolean onItemKey(int position, int keyCode, KeyEvent event) {
                 return false;
             }
-        }, ResUtil.dp2px(80), ResUtil.dp2px(112), false);
+        }, ResUtil.dp2px(120), ResUtil.dp2px(180), false);
         mBinding.resultRecycler.setItemAnimator(null);
         mBinding.resultRecycler.setLayoutManager(new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false));
-        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(4));
+        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(12));
         mBinding.resultRecycler.setAdapter(mResultAdapter);
         mChipAdapter = new ChipAdapter();
         mBinding.siteRecycler.setItemAnimator(null);
