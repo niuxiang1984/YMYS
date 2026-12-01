@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页分类行 chip 选中（当前分类、但焦点不在这行）：黑40底 + 红色描边（261124 shape_item_round_activated） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dip" />
+            <stroke
+                android:width="2dip"
+                android:color="#66e50914" />
+        </shape>
+    </item>
+
+    <item
+        android:bottom="1dip"
+        android:left="1dip"
+        android:right="1dip"
+        android:top="1dip">
+        <shape android:shape="rectangle">
+            <corners android:radius="28dip" />
+            <solid android:color="@color/black_40" />
+            <padding
+                android:bottom="1dip"
+                android:left="10dip"
+                android:right="10dip"
+                android:top="1dip" />
+        </shape>
+    </item>
+
+</layer-list>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页分类行（typeRecycler）chip 的焦点/选中态入口。
+     1:1 照 261124：常态深底黑胶囊，选中=黑40底+红描边，聚焦=红渐变实心胶囊。
+     分类行以外的 chip（筛选、搜索记录等）仍用 selector_item_round，避免改一处动一片。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/shape_type_chip_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/shape_type_chip_selected" android:state_selected="true" />
+    <item android:drawable="@drawable/shape_type_chip_normal" />
+</selector>

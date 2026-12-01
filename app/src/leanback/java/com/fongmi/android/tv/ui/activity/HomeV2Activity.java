@@ -434,8 +434,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 checkLoadMore();
             }
         });
-        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(11));
-        mBinding.typeRecycler.setRowHeight(ResUtil.dp2px(40));
+        // 261124：分类行是 26dp 高的小胶囊，间距比卡片行紧
+        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(8));
+        mBinding.typeRecycler.setRowHeight(ResUtil.dp2px(26));
         mBinding.typeRecycler.setAdapter(mTypeAdapter = new TypeAdapter(this));
         mTypeAdapter.attach(mBinding.typeRecycler);
     }
@@ -579,6 +580,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     private void applyTypes(List<Class> types) {
         mTypeAdapter.addAll(buildTypes(types));
+        // 261124：分类行始终有一枚呈「选中」（深底+红描边），默认是第 1 枚「更新推荐」
+        String selected = TextUtils.isEmpty(mCurrentTypeId) ? (mTypeAdapter.getItemCount() > 0 ? mTypeAdapter.get(0).getTypeId() : "") : mCurrentTypeId;
+        mTypeAdapter.setSelected(selected);
         mBinding.typeRecycler.setVisibility(types.isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.typeRecycler.setSelectedPosition(0);
     }

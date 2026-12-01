@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 261124 首页分类行 chip：固定 26dip 高、13sp 纯白居中，底色/焦点框见 selector_type_chip -->
 <com.fongmi.android.tv.ui.custom.CustomTypeView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/text"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:background="@drawable/selector_item_round"
+    android:layout_height="26dip"
+    android:background="@drawable/selector_type_chip"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:textColor="?attr/webhtvColorOnWallpaper"
+    android:gravity="center"
+    android:textColor="@color/selector_type_text"
     android:textSize="13sp"
     tools:text="電影" />
