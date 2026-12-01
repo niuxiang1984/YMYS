@@ -130,7 +130,8 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
         if (list) return createListHolder(parent);
         GridHolder holder = new GridHolder(AdapterSearchBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
         holder.binding.getRoot().getLayoutParams().width = width;
-        holder.binding.getRoot().getLayoutParams().height = height + ResUtil.dp2px(34);
+        // 卡名区 = 8dp 上边距 + 13sp 单行（约 18dp），与 261124 的 wrap_content 高度对齐
+        holder.binding.getRoot().getLayoutParams().height = height + ResUtil.dp2px(26);
         holder.binding.thumb.getLayoutParams().height = height;
         return holder;
     }
@@ -223,9 +224,11 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             view.animate()
                     .scaleX(target)
                     .scaleY(target)
-                    .setDuration(focused ? 170 : 140)
+                    .setDuration(focused ? 120 : 150)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
+            // 261124：聚焦时抬 5f 的 Z，失去焦点归零
+            view.setTranslationZ(focused ? 5f : 0f);
         }
 
         private void initView(Vod item) {
@@ -240,6 +243,7 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             boolean focused = binding.getRoot().hasFocus();
             binding.getRoot().setScaleX(focused ? 1.08f : 1f);
             binding.getRoot().setScaleY(focused ? 1.08f : 1f);
+            binding.getRoot().setTranslationZ(focused ? 5f : 0f);
             setMarquee(focused);
             ImgUtil.load(item.getName(), item.getPic(), binding.image, width, height);
         }

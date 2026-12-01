@@ -385,7 +385,16 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         }, ResUtil.dp2px(120), ResUtil.dp2px(180), false);
         mBinding.resultRecycler.setItemAnimator(null);
         mBinding.resultRecycler.setLayoutManager(new LinearLayoutManager(this, RecyclerView.HORIZONTAL, false));
-        mBinding.resultRecycler.addItemDecoration(new SpaceItemDecoration(12));
+        mBinding.resultRecycler.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(@NonNull android.graphics.Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                // 261124：卡与卡之间 12dp，首张不吃左边距；不依赖条目数，避免增量插入时首张的右偏移还是“只有一条”的旧值
+                outRect.left = parent.getChildAdapterPosition(view) <= 0 ? 0 : ResUtil.dp2px(12);
+                outRect.right = 0;
+                outRect.top = 0;
+                outRect.bottom = 0;
+            }
+        });
         mBinding.resultRecycler.setAdapter(mResultAdapter);
         mChipAdapter = new ChipAdapter();
         mBinding.siteRecycler.setItemAnimator(null);

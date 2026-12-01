@@ -76,8 +76,12 @@ import java.util.Locale;
 public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClickListener, TypeAdapter.OnClickListener, NavMenuAdapter.OnClickListener, SiteListener {
 
     private static final long HOME_LONG_PRESS = 450;
-    /** 选中卡片放大倍数（用户要求比 1.06 更明显）。 */
-    private static final float CARD_SCALE = 1.09f;
+    /** 选中卡片放大倍数，与 261124 完全一致（1.08f）。 */
+    private static final float CARD_SCALE = 1.08f;
+    /** 261124 的焦点动画节奏：放大 120ms、收回 150ms，并抬 5f 的 Z 制造浮起感。 */
+    private static final long CARD_SCALE_IN_MS = 120;
+    private static final long CARD_SCALE_OUT_MS = 150;
+    private static final float CARD_SCALE_Z = 5f;
     /** 分类列表分页：一页 20 条，滚到末尾再拉下一页。 */
     private static final int PAGE_SIZE = 20;
     private static final long HOME_DOUBLE_CLICK = 300;
@@ -400,8 +404,10 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         view.animate()
                 .scaleX(target)
                 .scaleY(target)
-                .setDuration(selected ? 180 : 140)
+                .setDuration(selected ? CARD_SCALE_IN_MS : CARD_SCALE_OUT_MS)
                 .start();
+        // 261124：聚焦时把卡片抬 5f 的 Z，边框外会有轻微投影层次，失焦归零
+        view.setTranslationZ(selected ? CARD_SCALE_Z : 0f);
     }
 
     /** 卡片行滚到末尾就接着拉下一页：一页 20 条，滚到底自动续，可一直往后翻。 */
@@ -425,7 +431,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         int cardWidth = ResUtil.dp2px(120);
         mAdapter = new ArrayObjectAdapter(new VodPresenter(this, style, new int[]{cardWidth, imageHeight}, true));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter));
-        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(10));
+        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(12));
         mBinding.recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {

@@ -81,8 +81,8 @@
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
         android:layout_width="wrap_content"
-        android:layout_height="22dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:layout_below="@+id/thumb"
         android:layout_alignStart="@+id/thumb"
         android:layout_alignEnd="@+id/thumb"
