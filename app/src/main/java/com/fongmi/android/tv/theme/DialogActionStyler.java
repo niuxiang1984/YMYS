@@ -45,11 +45,30 @@ public final class DialogActionStyler {
         style(dialog, AlertDialog.BUTTON_POSITIVE);
         style(dialog, AlertDialog.BUTTON_NEGATIVE);
         style(dialog, AlertDialog.BUTTON_NEUTRAL);
+        focusFallback(dialog);
+    }
+
+    /** 空的中性按钮被 GONE 掉之后弹窗可能没有初始焦点，补一个到「取消」上。 */
+    private static void focusFallback(AlertDialog dialog) {
+        View focus = dialog.getWindow() == null ? null : dialog.getWindow().getDecorView().findFocus();
+        if (focus != null) return;
+        Button negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button target = negative != null && negative.getVisibility() == View.VISIBLE ? negative
+                : positive != null && positive.getVisibility() == View.VISIBLE ? positive : null;
+        if (target == null) return;
+        target.post(target::requestFocus);
     }
 
     private static void style(AlertDialog dialog, int which) {
         Button button = dialog.getButton(which);
         if (button == null) return;
+        // 没有文字的中性按钮只是布局占位：留 VISIBLE 会变成一枚可聚焦的空胶囊。
+        CharSequence text = button.getText();
+        if (text == null || text.toString().trim().isEmpty()) {
+            button.setVisibility(View.GONE);
+            return;
+        }
         button.setAllCaps(false);
         if (button instanceof MaterialButton material) {
             material.setBackgroundTintList(new ColorStateList(TINT_STATES, TINT_COLORS));

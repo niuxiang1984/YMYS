@@ -1,17 +1,261 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.fongmi.android.tv.ui.custom.ProgressLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/progressLayout"
+<!--
+    收藏/追剧（对齐 5.5.6-261124 的 activity_keep）：
+    顶部追剧日历（完结剧 / 追更 / 今天 / 之后三天，代码动态生成）
+    + 全屏剧照背景 + 左下 hero 信息（logo/剧名、meta、简介、站点胶囊）
+    + 底部 215dp 单行卡片。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler"
+    <ImageView
+        android:id="@+id/heroBgUnder"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <com.fongmi.android.tv.ui.custom.HeroImageView
+        android:id="@+id/heroBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/maskLeft"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_hero_mask_h" />
+
+    <View
+        android:id="@+id/maskBottom"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_hero_mask_v" />
+
+    <!-- 追剧日历：一条贯穿细线 + 每个节点一枚小圆点，圆点由代码填进 LinearLayout -->
+    <FrameLayout
+        android:id="@+id/dateBarWrap"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="22dp"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:padding="24dp" />
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp">
 
-</com.fongmi.android.tv.ui.custom.ProgressLayout>
+        <View
+            android:id="@+id/dateBarLine"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="8dp"
+            android:background="#26FFFFFF" />
 
+        <HorizontalScrollView
+            android:id="@+id/dateScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:focusable="false"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/dateBar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+
+        </HorizontalScrollView>
+
+    </FrameLayout>
+
+    <!-- 右上角当前竖海报（剧照不到位时的兜底） -->
+    <FrameLayout
+        android:id="@+id/posterCard"
+        android:layout_width="150dp"
+        android:layout_height="210dp"
+        android:layout_gravity="end|center|top"
+        android:layout_marginTop="72dp"
+        android:layout_marginEnd="80dp"
+        android:background="@drawable/shape_poster_card"
+        android:clipChildren="false"
+        android:clipToOutline="true"
+        android:padding="4dp"
+        android:visibility="gone">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/posterCardImg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/Vod.Card" />
+
+    </FrameLayout>
+
+    <com.fongmi.android.tv.ui.custom.ProgressLayout
+        android:id="@+id/progressLayout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false">
+
+        <LinearLayout
+            android:id="@+id/posterContent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/heroNameText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:gravity="bottom"
+                    android:shadowColor="#cc000000"
+                    android:shadowDx="2"
+                    android:shadowDy="2"
+                    android:shadowRadius="12"
+                    android:textColor="@color/white"
+                    android:textSize="32sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible"
+                    tools:text="风生水起"
+                    tools:visibility="visible" />
+
+                <ImageView
+                    android:id="@+id/heroLogoImg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="72dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@null"
+                    android:maxWidth="720dp"
+                    android:scaleType="fitStart"
+                    android:visibility="gone" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/heroMetaText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginTop="2dp"
+                    android:gravity="bottom"
+                    android:shadowColor="#aa000000"
+                    android:shadowDx="1.5"
+                    android:shadowDy="1.5"
+                    android:shadowRadius="8"
+                    android:textColor="#ccffffff"
+                    android:textSize="14sp"
+                    android:visibility="invisible"
+                    tools:text="2026 · 更新至16集 · 剧情 · TMDB 9.0 · 12-02 S01E15"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:weightSum="2">
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/heroDescText"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:lineSpacingExtra="3dp"
+                        android:maxLines="2"
+                        android:shadowColor="#aa000000"
+                        android:shadowDx="1.2"
+                        android:shadowDy="1.2"
+                        android:shadowRadius="6"
+                        android:textColor="#bbffffff"
+                        android:textSize="12sp"
+                        android:visibility="invisible"
+                        tools:visibility="visible" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- 站点胶囊行（当前剧收藏自哪个站点） -->
+            <LinearLayout
+                android:id="@+id/keepSiteRow"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_marginBottom="10dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp">
+
+                <TextView
+                    android:id="@+id/keepSiteText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_remark_capsule"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxWidth="360dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:singleLine="true"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    tools:text="剧圈 · APP" />
+
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="215dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/keepRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="215dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:focusable="true"
+                    android:nextFocusUp="@id/dateBar"
+                    android:overScrollMode="never"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    tools:itemCount="8"
+                    tools:listitem="@layout/adapter_history_poster" />
+
+            </FrameLayout>
+
+        </LinearLayout>
+
+    </com.fongmi.android.tv.ui.custom.ProgressLayout>
+
+</FrameLayout>

@@ -7,38 +7,40 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.fongmi.android.tv.Product;
+import com.bumptech.glide.Glide;
 import com.fongmi.android.tv.bean.Keep;
-import com.fongmi.android.tv.databinding.AdapterVodBinding;
-import com.fongmi.android.tv.ui.helper.TvFocusScale;
+import com.fongmi.android.tv.databinding.AdapterHistoryPosterBinding;
 import com.fongmi.android.tv.utils.ImgUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 
+/**
+ * 收藏/追剧页单行卡片适配器（对齐 5.5.6-261124 的 adapter_keep_poster）。
+ *
+ * <p>与 261124 一致：120×180 竖海报 + 单行卡名 + 左上站点标；焦点卡驱动 hero 换成这部剧。
+ */
 public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
+    private static final float FOCUS_SCALE = 1.08f;
+    private static final int FOCUS_IN_MS = 120;
+    private static final int FOCUS_OUT_MS = 150;
+    private static final float FOCUS_Z = 5f;
+
     private final OnClickListener listener;
-    private int width, height;
     private boolean delete;
 
     public KeepAdapter(OnClickListener listener) {
         this.listener = listener;
-        setLayoutSize();
     }
 
     public interface OnClickListener {
 
         void onItemClick(Keep item);
 
-        void onItemDelete(Keep item);
+        void onItemDelete(Keep item, int position);
 
         boolean onLongClick();
-    }
 
-    private void setLayoutSize() {
-        int space = ResUtil.dp2px(48) + ResUtil.dp2px(16 * (Product.getColumn() - 1));
-        int base = ResUtil.getScreenWidth() - space;
-        width = base / Product.getColumn();
-        height = (int) (width / 0.75f);
+        /** 焦点落到某张卡上：驱动 hero 换成这部剧。 */
+        void onItemFocus(Keep item, int position);
     }
 
     public boolean isDelete() {
@@ -50,10 +52,11 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         notifyItemRangeChanged(0, getItemCount());
     }
 
-    private void setClickListener(View root, Keep item) {
+    private void setClickListener(ViewHolder holder, Keep item) {
+        View root = holder.itemView;
         root.setOnLongClickListener(view -> listener.onLongClick());
         root.setOnClickListener(view -> {
-            if (isDelete()) listener.onItemDelete(item);
+            if (isDelete()) listener.onItemDelete(item, holder.getBindingAdapterPosition());
             else listener.onItemClick(item);
         });
     }
@@ -61,32 +64,38 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ViewHolder holder = new ViewHolder(AdapterVodBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-        holder.binding.getRoot().getLayoutParams().width = width;
-        holder.binding.image.getLayoutParams().height = height;
-        return holder;
+        return new ViewHolder(AdapterHistoryPosterBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Keep item = getItem(position);
-        setClickListener(holder.itemView, item);
+        setClickListener(holder, item);
         holder.binding.name.setText(item.getVodName());
-        holder.setMarquee(holder.itemView.hasFocus());
-        holder.binding.progress.setVisibility(View.GONE);
-        holder.binding.remark.setVisibility(View.GONE);
-        holder.binding.site.setVisibility(View.VISIBLE);
         holder.binding.site.setText(item.getSiteName());
-        holder.binding.playback.setVisibility(View.GONE);
-        holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
+        holder.binding.site.setVisibility(View.VISIBLE);
+        holder.binding.tmdbTag.setVisibility(View.GONE);
+        holder.binding.delete.setVisibility(delete ? View.VISIBLE : View.GONE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
+        holder.setMarquee(holder.itemView.hasFocus());
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        super.onViewRecycled(holder);
+        holder.setMarquee(false);
+        holder.itemView.animate().cancel();
+        holder.itemView.setScaleX(1f);
+        holder.itemView.setScaleY(1f);
+        holder.itemView.setTranslationZ(0f);
+        Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
-        private final AdapterVodBinding binding;
+        private final AdapterHistoryPosterBinding binding;
 
-        public ViewHolder(@NonNull AdapterVodBinding binding) {
+        public ViewHolder(@NonNull AdapterHistoryPosterBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
             setFocusListener();
@@ -95,14 +104,30 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         private void setFocusListener() {
             itemView.setOnFocusChangeListener((v, hasFocus) -> {
                 setMarquee(hasFocus);
-                TvFocusScale.apply(v, hasFocus);
-                v.setTranslationZ(hasFocus ? 10f : 0f);
+                animateFocus(hasFocus);
+                if (hasFocus) {
+                    int position = getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION && position < getItemCount()) {
+                        listener.onItemFocus(getItem(position), position);
+                    }
+                }
             });
+        }
+
+        private void animateFocus(boolean focused) {
+            View target = itemView;
+            target.animate().cancel();
+            target.animate()
+                    .scaleX(focused ? FOCUS_SCALE : 1f)
+                    .scaleY(focused ? FOCUS_SCALE : 1f)
+                    .setDuration(focused ? FOCUS_IN_MS : FOCUS_OUT_MS)
+                    .start();
+            target.setTranslationZ(focused ? FOCUS_Z : 0f);
         }
 
         private void setMarquee(boolean active) {
             binding.name.setSelected(active);
-            binding.remark.setSelected(active);
+            binding.site.setSelected(active);
         }
     }
 }
