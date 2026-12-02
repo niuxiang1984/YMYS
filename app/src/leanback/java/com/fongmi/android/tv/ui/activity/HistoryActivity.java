@@ -199,7 +199,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         String key = item.getVodName() + "|" + item.getSiteKey() + "|" + position;
         mHeroKey = key;
         mHeroPosition = position;
-        mAdapter.setCurrent(position);
         hidePosterCard();
         // 261124 不在切卡时先铺站点竖图：上一张剧照原地留着，等 TMDB 横版剧照回来再交叉淡入，
         // 这样切卡过程中整屏画面不会先转黑、也不会先闪一下竖海报。

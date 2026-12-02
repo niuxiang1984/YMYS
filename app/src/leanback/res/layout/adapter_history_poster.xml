@@ -29,7 +29,8 @@
         android:layout_height="180dp"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:duplicateParentState="true">
+        android:duplicateParentState="true"
+        android:foreground="@drawable/selector_history_card_border">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/image"
@@ -76,14 +77,6 @@
             android:textSize="10sp"
             android:textStyle="bold"
             tools:text="剧圈｜4K" />
-
-        <!-- 当前 hero 对应的那一条：261124 用红描边点出来 -->
-        <View
-            android:id="@+id/currentBorder"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/shape_history_current_border"
-            android:visibility="gone" />
 
     </FrameLayout>
 

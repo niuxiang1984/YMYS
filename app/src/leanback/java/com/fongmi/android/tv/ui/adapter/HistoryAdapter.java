@@ -28,21 +28,12 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
 
     private final OnClickListener listener;
     private boolean delete;
-    /** hero 区正在展示的那一条：261124 会给它加红描边，让人知道左下角那块信息是哪一部。 */
-    private int current = -1;
 
     public HistoryAdapter(OnClickListener listener) {
         this.listener = listener;
     }
 
-    /** 当前 hero 对应的位置；传 {@link RecyclerView#NO_POSITION} 表示没有。 */
-    public void setCurrent(int position) {
-        if (current == position) return;
-        int old = current;
-        current = position;
-        if (old >= 0) notifyItemChanged(old);
-        if (position >= 0) notifyItemChanged(position);
-    }
+    /** 聚焦红框直接吃 View 的 focused 状态，不再靠数据重建标记"当前这一条"。 */
 
     public interface OnClickListener {
 
@@ -96,7 +87,6 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         holder.binding.site.setVisibility(item.getSiteVisible());
         holder.binding.tmdbTag.setVisibility(item.getTmdbId() > 0 ? View.VISIBLE : View.GONE);
         holder.binding.delete.setVisibility(delete ? View.VISIBLE : View.GONE);
-        holder.binding.currentBorder.setVisibility(position == current ? View.VISIBLE : View.GONE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
         holder.setMarquee(holder.itemView.hasFocus());
     }
@@ -105,10 +95,10 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
     public void onViewRecycled(@NonNull ViewHolder holder) {
         super.onViewRecycled(holder);
         holder.setMarquee(false);
-        holder.binding.imageWrapper.animate().cancel();
-        holder.binding.imageWrapper.setScaleX(1f);
-        holder.binding.imageWrapper.setScaleY(1f);
-        holder.binding.imageWrapper.setTranslationZ(0f);
+        holder.itemView.animate().cancel();
+        holder.itemView.setScaleX(1f);
+        holder.itemView.setScaleY(1f);
+        holder.itemView.setTranslationZ(0f);
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
@@ -136,11 +126,11 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         }
 
         /**
-         * 261124 的放大只作用在图片容器上：红框和海报一起放大，卡名原地不动。
-         * 以前放大的是整个 itemView，卡名跟着被推下去、溢出屏幕（用户截图里红框框到卡名那个 bug）。
+         * 缩放整张卡（海报 + 卡名一起），与 261124 一致：焦点卡放大时下面的剧名也跟着放大。
+         * imageWrapper 固定 120×180，行高 430px 足够容下 1.08 倍，卡名不会再被顶出屏幕。
          */
         private void animateFocus(boolean focused) {
-            View target = binding.imageWrapper;
+            View target = itemView;
             target.animate().cancel();
             target.animate()
                     .scaleX(focused ? FOCUS_SCALE : 1f)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    历史卡聚焦红框：直接吃 itemView 的 focused 状态（imageWrapper 开了 duplicateParentState），
+    不依赖 adapter 重建，快速切卡也不会掉框。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/shape_history_current_border" android:state_focused="true" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

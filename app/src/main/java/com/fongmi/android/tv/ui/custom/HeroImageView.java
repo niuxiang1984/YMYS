@@ -36,6 +36,7 @@ public class HeroImageView extends AppCompatImageView {
     private String loadedUrl;
     private String displayedUrl;
     private Bitmap currentBitmap;
+    private Bitmap underlayBitmap;
     private boolean lastUnfit;
     private CustomTarget<Drawable> target;
     private Runnable pendingReady;
@@ -57,8 +58,12 @@ public class HeroImageView extends AppCompatImageView {
     /**
      * 换 hero 底图。传 null 时直接清空，不做动画。
      *
-     * <p>有旧图时走双层交叉淡入（旧图垫底、新图叠上淡入），这样切剧时画面不会先回到
-     * 底色再亮起来——261124 的 HeroImageView 也是这个行为。
+     * <p>有旧图时走双层交叉淡入（旧图垫底、新图叠上淡入），切剧时画面不会先回到底色再亮起来
+     * ——261124 的 HeroImageView 也是这个行为。
+     *
+     * <p>注意：这里一定先 copy 一份自有位图再交给 TransitionDrawable。Glide 在 clear target 时
+     * 会回收它那层的 Bitmap，如果直接把 Glide 的 bitmap 塞进 TransitionDrawable，快速换卡时
+     * 就会在 draw 阶段撞上 "Canvas: trying to use a recycled bitmap"（首页/历史页都崩过）。
      */
     public void setHeroBitmap(@Nullable Bitmap bitmap) {
         if (bitmap == null) {
@@ -66,28 +71,48 @@ public class HeroImageView extends AppCompatImageView {
             setAlpha(1f);
             setImageDrawable(null);
             currentBitmap = null;
+            underlayBitmap = null;
             return;
         }
+        Bitmap next = copyOf(bitmap);
+        if (next == null) return;
         Bitmap previous = currentBitmap;
         animate().cancel();
         setAlpha(1f);
-        if (previous == null || previous == bitmap || previous.isRecycled()) {
-            setImageBitmap(bitmap);
-            currentBitmap = bitmap;
+        if (previous == null || previous.isRecycled() || previous == next) {
+            setImageBitmap(next);
+            currentBitmap = next;
+            underlayBitmap = null;
             return;
         }
         Drawable[] layers = new Drawable[]{
                 new BitmapDrawable(getResources(), previous),
-                new BitmapDrawable(getResources(), bitmap)};
+                new BitmapDrawable(getResources(), next)};
         TransitionDrawable crossFade = new TransitionDrawable(layers);
         crossFade.setCrossFadeEnabled(true);
         setImageDrawable(crossFade);
         crossFade.startTransition((int) FADE_MS);
-        currentBitmap = bitmap;
-        final Bitmap settled = bitmap;
+        currentBitmap = next;
+        underlayBitmap = previous;
+        final Bitmap settled = next;
         postDelayed(() -> {
-            if (currentBitmap == settled) setImageBitmap(settled);
+            if (currentBitmap == settled) {
+                setImageBitmap(settled);
+                underlayBitmap = null;
+            }
         }, FADE_MS + 40);
+    }
+
+    /** 自持一份位图，避免 Glide 回收导致 TransitionDrawable 画到已回收的位图。 */
+    @Nullable
+    private Bitmap copyOf(@Nullable Bitmap source) {
+        if (source == null) return null;
+        try {
+            if (source.isRecycled() || source.getWidth() <= 0 || source.getHeight() <= 0) return null;
+            return source.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /** 当前是否已经铺着某张（未被判为竖版）的剧照。 */
