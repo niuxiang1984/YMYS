@@ -58,4 +58,6 @@
     <string name="search_select_all">全选</string>
     <string name="search_select_none">全不选</string>
     <string name="source_search_count">%1$d 个条目 · %2$d 个站点 · %3$d/%4$d</string>
+    <string name="history_view_detail">View details</string>
+    <string name="history_episode_chip">Ep. %1$d</string>
 </resources>

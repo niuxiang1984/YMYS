@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    历史页卡片（对齐 5.5.6-261124 的 adapter_history_poster）：120×180 竖海报 + 右上 TMDB 角标
+    + 左上站点标 + 删除态覆盖层 + 单行卡名。
+    站点标按用户要求沿用搜索页小卡片的样式：半透明黑胶囊 + 10sp 粗体白字。
+-->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@null"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:defaultFocusHighlightEnabled="false"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:outlineProvider="none"
+    android:paddingBottom="0dp"
+    android:stateListAnimator="@null">
+
+    <FrameLayout
+        android:id="@+id/imageWrapper"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:duplicateParentState="true">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/image"
+            android:layout_width="120dp"
+            android:layout_height="180dp"
+            android:background="@color/black_20"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/tmdbTag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center|top"
+            android:layout_margin="4dp"
+            android:background="@drawable/bg_tmdb_tag"
+            android:paddingStart="3dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="3dp"
+            android:paddingBottom="1dp"
+            android:text="@string/home_tmdb_tag"
+            android:textColor="@color/white"
+            android:textSize="5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- 站点标：与搜索页小卡片左上角一致 -->
+        <TextView
+            android:id="@+id/site"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start|top"
+            android:layout_margin="4dp"
+            android:background="@drawable/bg_remark_capsule"
+            android:ellipsize="marquee"
+            android:marqueeRepeatLimit="marquee_forever"
+            android:maxWidth="96dp"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
+            android:singleLine="true"
+            android:textColor="@color/white"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            tools:text="剧圈｜4K" />
+
+        <!-- 当前 hero 对应的那一条：261124 用红描边点出来 -->
+        <View
+            android:id="@+id/currentBorder"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/shape_history_current_border"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/delete"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignTop="@id/imageWrapper"
+        android:layout_alignBottom="@id/imageWrapper"
+        android:layout_alignStart="@id/imageWrapper"
+        android:layout_alignEnd="@id/imageWrapper"
+        android:background="@color/black_50"
+        android:scaleType="center"
+        android:src="@drawable/ic_vod_delete"
+        android:visibility="gone"
+        app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/imageWrapper"
+        android:layout_alignStart="@id/imageWrapper"
+        android:layout_alignEnd="@id/imageWrapper"
+        android:layout_marginTop="8dp"
+        android:ellipsize="marquee"
+        android:gravity="center"
+        android:marqueeRepeatLimit="marquee_forever"
+        android:singleLine="true"
+        android:textColor="#ccffffff"
+        android:textSize="13sp"
+        tools:text="今天是太阳雨" />
+
+</RelativeLayout>

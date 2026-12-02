@@ -7,22 +7,41 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.fongmi.android.tv.Product;
+import com.bumptech.glide.Glide;
 import com.fongmi.android.tv.bean.History;
-import com.fongmi.android.tv.databinding.AdapterVodBinding;
-import com.fongmi.android.tv.ui.helper.TvFocusScale;
+import com.fongmi.android.tv.databinding.AdapterHistoryPosterBinding;
 import com.fongmi.android.tv.utils.ImgUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 
+/**
+ * 历史页单行卡片适配器（对齐 5.5.6-261124 的 adapter_history_poster）。
+ *
+ * <p>与 261124 一致：卡片写死 120×180、只有一个单行卡名、左上站点标、右上 TMDB 角标；
+ * 卡内不再显示"已看时长"和进度条（进度信息统一放在页面 hero 区的进度组里）。
+ */
 public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.ViewHolder> {
 
+    /** 与首页/搜索页统一的焦点动画：1.08 倍、120ms 进 / 150ms 出、抬升 5f。 */
+    private static final float FOCUS_SCALE = 1.08f;
+    private static final int FOCUS_IN_MS = 120;
+    private static final int FOCUS_OUT_MS = 150;
+    private static final float FOCUS_Z = 5f;
+
     private final OnClickListener listener;
-    private int width, height;
     private boolean delete;
+    /** hero 区正在展示的那一条：261124 会给它加红描边，让人知道左下角那块信息是哪一部。 */
+    private int current = -1;
 
     public HistoryAdapter(OnClickListener listener) {
         this.listener = listener;
-        setLayoutSize();
+    }
+
+    /** 当前 hero 对应的位置；传 {@link RecyclerView#NO_POSITION} 表示没有。 */
+    public void setCurrent(int position) {
+        if (current == position) return;
+        int old = current;
+        current = position;
+        if (old >= 0) notifyItemChanged(old);
+        if (position >= 0) notifyItemChanged(position);
     }
 
     public interface OnClickListener {
@@ -32,13 +51,9 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         void onItemDelete(History item, int position);
 
         boolean onLongClick();
-    }
 
-    private void setLayoutSize() {
-        int space = ResUtil.dp2px(48) + ResUtil.dp2px(16 * (Product.getColumn() - 1));
-        int base = ResUtil.getScreenWidth() - space;
-        width = base / Product.getColumn();
-        height = (int) (width / 0.75f);
+        /** 焦点落到某张卡上：驱动 hero 区换成这张卡对应的剧。 */
+        void onItemFocus(History item, int position);
     }
 
     public boolean isDelete() {
@@ -69,44 +84,35 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ViewHolder holder = new ViewHolder(AdapterVodBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-        holder.binding.getRoot().getLayoutParams().width = width;
-        holder.binding.image.getLayoutParams().height = height;
-        return holder;
+        return new ViewHolder(AdapterHistoryPosterBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         History item = getItem(position);
-        String remark = item.getVodRemarks();
-        boolean same = item.getVodName().equals(remark);
         setClickListener(holder, item);
         holder.binding.name.setText(item.getVodName());
         holder.binding.site.setText(item.getSiteName());
-        holder.binding.remark.setText(remark);
-        holder.setMarquee(holder.itemView.hasFocus());
         holder.binding.site.setVisibility(item.getSiteVisible());
-        holder.binding.playback.setText(item.getPlaybackTimeText());
-        holder.binding.playback.setVisibility(!delete && item.hasPlaybackTime() ? View.VISIBLE : View.GONE);
-        setProgress(holder.binding, item);
-        holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
-        holder.binding.remark.setVisibility(same ? View.INVISIBLE : View.VISIBLE);
+        holder.binding.tmdbTag.setVisibility(item.getTmdbId() > 0 ? View.VISIBLE : View.GONE);
+        holder.binding.delete.setVisibility(delete ? View.VISIBLE : View.GONE);
+        holder.binding.currentBorder.setVisibility(position == current ? View.VISIBLE : View.GONE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
+        holder.setMarquee(holder.itemView.hasFocus());
     }
 
-    private void setProgress(AdapterVodBinding binding, History item) {
-        int duration = (int) Math.min(Integer.MAX_VALUE, Math.max(0, item.getDuration()));
-        int progress = (int) Math.min(Integer.MAX_VALUE, Math.max(0, item.getPosition()));
-        binding.progress.setVisibility(View.VISIBLE);
-        binding.progress.setMax(duration > 0 ? duration : 1);
-        binding.progress.setProgress(duration > 0 ? Math.min(progress, duration) : 0, true);
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        super.onViewRecycled(holder);
+        holder.setMarquee(false);
+        Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
-        private final AdapterVodBinding binding;
+        private final AdapterHistoryPosterBinding binding;
 
-        public ViewHolder(@NonNull AdapterVodBinding binding) {
+        public ViewHolder(@NonNull AdapterHistoryPosterBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
             setFocusListener();
@@ -115,14 +121,29 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         private void setFocusListener() {
             itemView.setOnFocusChangeListener((v, hasFocus) -> {
                 setMarquee(hasFocus);
-                TvFocusScale.apply(v, hasFocus);
-                v.setTranslationZ(hasFocus ? 10f : 0f);
+                animateFocus(v, hasFocus);
+                if (hasFocus) {
+                    int position = getBindingAdapterPosition();
+                    if (position != RecyclerView.NO_POSITION && position < getItemCount()) {
+                        listener.onItemFocus(getItem(position), position);
+                    }
+                }
             });
+        }
+
+        private void animateFocus(View view, boolean focused) {
+            view.animate().cancel();
+            view.animate()
+                    .scaleX(focused ? FOCUS_SCALE : 1f)
+                    .scaleY(focused ? FOCUS_SCALE : 1f)
+                    .setDuration(focused ? FOCUS_IN_MS : FOCUS_OUT_MS)
+                    .start();
+            view.setTranslationZ(focused ? FOCUS_Z : 0f);
         }
 
         private void setMarquee(boolean active) {
             binding.name.setSelected(active);
-            binding.remark.setSelected(active);
+            binding.site.setSelected(active);
         }
     }
 }

@@ -1,85 +1,351 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    观看历史（严格对齐 5.5.6-261124 的 fragment_history）：
+    全屏剧照背景 + 左上集数胶囊 + 左下 hero 信息（logo/剧名、meta、简介、查看详情、进度组）
+    + 底部 215dp 单行卡片行；右上角两个 28dp 圆钮（观影报告 / 删除全部）。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-   <androidx.appcompat.widget.LinearLayoutCompat
-       android:layout_width="match_parent"
-       android:layout_height="wrap_content"
-       android:orientation="horizontal">
+    <ImageView
+        android:id="@+id/heroBgUnder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
 
-       <com.google.android.material.textview.MaterialTextView
-           android:id="@+id/title"
-           android:layout_width="0dp"
-           android:layout_height="wrap_content"
-           android:layout_marginStart="24dp"
-           android:layout_marginTop="24dp"
-           android:layout_marginEnd="16dp"
-           android:layout_marginBottom="16dp"
-           android:layout_weight="1"
-           android:singleLine="true"
-           android:text="@string/home_history"
-           android:textColor="@color/white"
-           android:textSize="24sp" />
+    <com.fongmi.android.tv.ui.custom.HeroImageView
+        android:id="@+id/heroBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
 
-       <com.google.android.material.textview.MaterialTextView
-           android:id="@+id/deleteButton"
-           android:layout_width="wrap_content"
-           android:layout_height="wrap_content"
-           android:layout_marginTop="24dp"
-           android:layout_marginEnd="16dp"
-           android:layout_marginBottom="16dp"
-           android:background="@drawable/selector_item"
-           android:focusable="true"
-           android:focusableInTouchMode="true"
-           android:paddingStart="16dp"
-           android:paddingTop="12dp"
-           android:paddingEnd="16dp"
-           android:paddingBottom="12dp"
-            android:text="@string/setting_delete"
-           android:textColor="@color/white"
-           android:textSize="16sp" />
+    <View
+        android:id="@+id/maskLeft"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_hero_mask_h" />
 
-       <com.google.android.material.textview.MaterialTextView
-           android:id="@+id/reportButton"
-           android:layout_width="wrap_content"
-           android:layout_height="wrap_content"
-           android:layout_marginTop="24dp"
-           android:layout_marginEnd="24dp"
-           android:layout_marginBottom="16dp"
-           android:background="@drawable/selector_item"
-           android:focusable="true"
-           android:focusableInTouchMode="true"
-           android:paddingStart="16dp"
-           android:paddingTop="12dp"
-           android:paddingEnd="16dp"
-           android:paddingBottom="12dp"
-           android:text="@string/menu_viewing_report"
-           android:textColor="@color/white"
-           android:textSize="16sp" />
+    <View
+        android:id="@+id/maskBottom"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_hero_mask_v" />
 
-   </androidx.appcompat.widget.LinearLayoutCompat>
+    <!-- 左上角当前集数胶囊 -->
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/pageSite"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_gravity="start|center|top"
+        android:layout_margin="24dp"
+        android:background="@drawable/shape_config_name"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:textColor="@color/white"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="第11集"
+        tools:visibility="visible" />
+
+    <!-- 右上角当前竖海报（剧照不到位时的兜底） -->
+    <FrameLayout
+        android:id="@+id/posterCard"
+        android:layout_width="150dp"
+        android:layout_height="210dp"
+        android:layout_gravity="end|center|top"
+        android:layout_marginTop="72dp"
+        android:layout_marginEnd="80dp"
+        android:background="@drawable/shape_poster_card"
+        android:clipChildren="false"
+        android:clipToOutline="true"
+        android:padding="4dp"
+        android:visibility="gone">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/posterCardImg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+    </FrameLayout>
 
     <com.fongmi.android.tv.ui.custom.ProgressLayout
         android:id="@+id/progressLayout"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent"
+        android:clipChildren="false">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recycler"
+        <LinearLayout
+            android:id="@+id/posterContent"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="24dp" />
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/heroNameText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:gravity="bottom"
+                    android:shadowColor="#cc000000"
+                    android:shadowDx="2"
+                    android:shadowDy="2"
+                    android:shadowRadius="12"
+                    android:textColor="@color/white"
+                    android:textSize="32sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible"
+                    tools:text="今天是太阳雨"
+                    tools:visibility="visible" />
+
+                <ImageView
+                    android:id="@+id/heroLogoImg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="72dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@null"
+                    android:maxWidth="720dp"
+                    android:scaleType="fitStart"
+                    android:visibility="gone" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/heroMetaText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginTop="2dp"
+                    android:gravity="bottom"
+                    android:shadowColor="#aa000000"
+                    android:shadowDx="1.5"
+                    android:shadowDy="1.5"
+                    android:shadowRadius="8"
+                    android:textColor="#ccffffff"
+                    android:textSize="14sp"
+                    android:visibility="invisible"
+                    tools:text="2026 · 全24集 · 剧情 · TMDB 7.9"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:weightSum="2">
+
+                    <com.google.android.material.textview.MaterialTextView
+                        android:id="@+id/heroDescText"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:lineSpacingExtra="3dp"
+                        android:maxLines="2"
+                        android:shadowColor="#aa000000"
+                        android:shadowDx="1.2"
+                        android:shadowDy="1.2"
+                        android:shadowRadius="6"
+                        android:textColor="#bbffffff"
+                        android:textSize="12sp"
+                        android:visibility="invisible"
+                        tools:visibility="visible" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/resumeRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp">
+
+                <com.fongmi.android.tv.ui.custom.CustomTypeView
+                    android:id="@+id/btnResume"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/selector_item_round_resume"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:gravity="center"
+                    android:nextFocusDown="@id/historyRecycler"
+                    android:text="@string/history_view_detail"
+                    android:textColor="@color/white"
+                    android:textSize="14sp"
+                    android:visibility="invisible"
+                    android:drawablePadding="4dp"
+                    app:drawableStartCompat="@drawable/ic_arrow_down_circle"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:id="@+id/progressGroup"
+                    android:layout_width="200dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/progressEpisode"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="marquee"
+                            android:includeFontPadding="false"
+                            android:shadowColor="#aa000000"
+                            android:shadowDx="1"
+                            android:shadowDy="1"
+                            android:shadowRadius="4"
+                            android:singleLine="true"
+                            android:textColor="#ccffffff"
+                            android:textSize="12sp"
+                            tools:text="E11" />
+
+                        <TextView
+                            android:id="@+id/progressTotal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:shadowColor="#aa000000"
+                            android:shadowDx="1"
+                            android:shadowDy="1"
+                            android:shadowRadius="4"
+                            android:textColor="#ccffffff"
+                            android:textSize="12sp"
+                            tools:text="35:51 / 58:12" />
+
+                    </LinearLayout>
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="2dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="2dp"
+                            android:background="@drawable/shape_history_progress_track" />
+
+                        <View
+                            android:id="@+id/progressBarFill"
+                            android:layout_width="0dp"
+                            android:layout_height="2dp"
+                            android:background="@drawable/shape_history_progress_fill" />
+
+                    </FrameLayout>
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="215dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/historyRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="215dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:focusable="true"
+                    android:overScrollMode="never"
+                    android:paddingStart="24dp"
+                    android:paddingEnd="24dp"
+                    tools:itemCount="8"
+                    tools:listitem="@layout/adapter_history_poster" />
+
+            </FrameLayout>
+
+        </LinearLayout>
 
     </com.fongmi.android.tv.ui.custom.ProgressLayout>
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+    <!-- 右上角两个圆钮：观影报告 / 删除全部 -->
+    <LinearLayout
+        android:id="@+id/topActions"
+        android:layout_width="wrap_content"
+        android:layout_height="64dp"
+        android:layout_gravity="end|center|top"
+        android:layout_marginEnd="24dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/reportIcon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/selector_history_delete_bg"
+            android:contentDescription="@string/menu_viewing_report"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/historyRecycler"
+            android:nextFocusLeft="@id/reportIcon"
+            android:nextFocusRight="@id/deleteIcon"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_setting_history"
+            android:stateListAnimator="@null" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/deleteIcon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/selector_history_delete_bg"
+            android:contentDescription="@string/setting_delete"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/historyRecycler"
+            android:nextFocusLeft="@id/reportIcon"
+            android:nextFocusRight="@id/deleteIcon"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_vod_delete"
+            android:stateListAnimator="@null" />
+
+    </LinearLayout>
+
+</FrameLayout>

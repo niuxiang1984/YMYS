@@ -45,4 +45,6 @@
     <string name="timer_cancel">取消定時器</string>
     <string name="filter_reset">已重置篩選</string>
     <string name="home_site">換站點</string>
+    <string name="history_view_detail">查看詳情</string>
+    <string name="history_episode_chip">第%1$d集</string>
 </resources>

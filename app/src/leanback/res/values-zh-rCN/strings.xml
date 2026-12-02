@@ -49,4 +49,6 @@
     <string name="dialog_delete_history">观看记录将会全部删除。</string>
     <string name="filter_reset">已重置筛选</string>
     <string name="home_site">换站点</string>
+    <string name="history_view_detail">查看详情</string>
+    <string name="history_episode_chip">第%1$d集</string>
 </resources>

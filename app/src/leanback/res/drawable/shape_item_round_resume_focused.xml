@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    「查看详情」胶囊的聚焦态：沿用基座统一焦点环（white 焦点描边 + 主题色），
+    只把左右内边距钉成 10dp、上下 1dp——按钮高度固定 32dp，用通用 chip 的 8dp 上下
+    内边距会把 14sp 文字压扁。单独一份是为了不牵动首页 chip 复用的通用形状。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <solid android:color="@android:color/transparent" />
+
+    <corners android:radius="28dp" />
+
+    <padding
+        android:bottom="1dp"
+        android:left="10dp"
+        android:right="10dp"
+        android:top="1dp" />
+
+    <stroke
+        android:width="@dimen/webhtv_focus_ring_width"
+        android:color="?attr/tvFocusRing" />
+
+</shape>
