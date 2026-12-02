@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogViewingReportRangeBinding;
+import com.fongmi.android.tv.theme.DialogActionStyler;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.viewing.ViewingReportRange;
 
@@ -53,6 +54,8 @@ public class ViewingReportRangeDialog {
     public void show() {
         adapter.select(ViewingReportRange.ALL);
         dialog.show();
+        // Material 动作按钮在 show 之后才生成，这里补上白胶囊 + 黑字的聚焦态
+        DialogActionStyler.apply(dialog);
     }
 
     public interface Callback {

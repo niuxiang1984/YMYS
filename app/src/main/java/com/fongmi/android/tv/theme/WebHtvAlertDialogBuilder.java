@@ -54,4 +54,13 @@ public class WebHtvAlertDialogBuilder extends MaterialAlertDialogBuilder {
         ThemeController.bindDialog(dialog);
         return dialog;
     }
+
+    @Override
+    public AlertDialog show() {
+        AlertDialog dialog = create();
+        dialog.show();
+        // 动作按钮在 show 之后才存在，统一换成白胶囊 + 黑字的聚焦态
+        DialogActionStyler.apply(dialog);
+        return dialog;
+    }
 }
