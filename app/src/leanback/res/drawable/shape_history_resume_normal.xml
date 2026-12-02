@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    「查看详情」非聚焦态：不要底、不要描边，只留白图标 + 白字（用户口径）。
+    内边距挪到布局的 view padding 上，这里不带 padding，聚焦前后宽度才不跳。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <corners android:radius="28dp" />
+</shape>

@@ -11,7 +11,9 @@ import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 import androidx.core.content.ContextCompat;
@@ -21,6 +23,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHistoryBinding;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -29,9 +32,11 @@ import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.ui.adapter.HistoryAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FocusRestorer;
+import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.ui.dialog.ViewingReportRangeDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -51,8 +56,8 @@ import java.util.regex.Pattern;
  */
 public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnClickListener {
 
-    /** 剧照迟迟不回来时，先露出右上竖海报兜底的等待时长（与首页同口径）。 */
-    private static final int POSTER_CARD_DELAY = 260;
+    /** 剧照迟迟不回来时，先露出右上竖海报兜底的等待时长。 */
+    private static final int POSTER_CARD_DELAY = 600;
 
     private static final Pattern EPISODE_PATTERN = Pattern.compile("第\\s*(\\d+)\\s*[集话話期]");
 
@@ -196,8 +201,9 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         mHeroPosition = position;
         mAdapter.setCurrent(position);
         hidePosterCard();
-        // 先用站点海报把背景铺上，TMDB 剧照回来再换
-        mBinding.heroBg.loadArtwork(item.getVodPic());
+        // 261124 不在切卡时先铺站点竖图：上一张剧照原地留着，等 TMDB 横版剧照回来再交叉淡入，
+        // 这样切卡过程中整屏画面不会先转黑、也不会先闪一下竖海报。
+        if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, "");
         bindEpisodeChip(item);
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
@@ -207,7 +213,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         mBinding.heroDescText.setVisibility(View.INVISIBLE);
         mBinding.btnResume.setVisibility(View.VISIBLE);
         bindProgress(item);
-        schedulePosterCard(item, "", "");
         mResolver.resolve(item.getVodName(), parseYear(item.getYear()), info -> {
             if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
             applyHero(item, info);
@@ -217,10 +222,10 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
     /** TMDB 信息到手：换剧照、补 logo 与简介、补评分。与首页 applyHero 同一套口径。 */
     private void applyHero(History item, HeroArtworkResolver.HeroInfo info) {
         if (info == null) return;
-        hidePosterCard();
         if (!TextUtils.isEmpty(info.backdrop)) {
+            // 剧照铺上去才收竖海报；加载失败/被判成竖图时继续用竖海报兜底
             mBinding.heroBg.loadArtwork(info.backdrop, this::hidePosterCard, () -> showPosterCard(item, info.poster));
-            schedulePosterCard(item, info.poster, info.backdrop);
+            schedulePosterCardFallback(item, info);
         } else {
             mBinding.heroBg.loadArtwork("");
             showPosterCard(item, info.poster);
@@ -271,13 +276,24 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         if (mBinding != null) mBinding.posterCard.setVisibility(View.GONE);
     }
 
-    private void schedulePosterCard(History item, String tmdbPoster, String backdrop) {
-        hidePosterCard();
+    /**
+     * 剧照兜底：只有在这张横版剧照迟迟没铺上屏时才露右上竖海报。
+     *
+     * 以前是不管三七二十一 260ms 后先清图再摆竖海报，结果剧照早就铺好了又被打回去，
+     * 上层 hidePosterCard 和这个定时任务来回打架——这就是"剧照出现了、竖海报还在"的那个 bug。
+     */
+    private void schedulePosterCardFallback(History item, HeroArtworkResolver.HeroInfo info) {
+        if (mPosterCardTask != null) {
+            mHandler.removeCallbacks(mPosterCardTask);
+            mPosterCardTask = null;
+        }
+        final String key = mHeroKey;
+        final String backdrop = info.backdrop;
         mPosterCardTask = () -> {
             mPosterCardTask = null;
-            mBinding.heroBg.loadArtwork("");
-            showPosterCard(item, tmdbPoster);
-            if (!TextUtils.isEmpty(backdrop)) mBinding.heroBg.loadArtwork(backdrop, this::hidePosterCard);
+            if (mBinding == null || !key.equals(mHeroKey)) return;
+            if (mBinding.heroBg.isShowing(backdrop)) return;
+            showPosterCard(item, info.poster);
         };
         mHandler.postDelayed(mPosterCardTask, POSTER_CARD_DELAY);
     }
@@ -380,6 +396,50 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
     }
 
     // ---------------- 交互 ----------------
+
+    /**
+     * 与首页同口径：卡片行有焦点时按方向下键，弹出 TMDB 手动匹配弹窗，选中候选用它重取 hero。
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN
+                && focusInside(mBinding.historyRecycler) && openTmdbMatch()) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private boolean focusInside(View target) {
+        View view = getCurrentFocus();
+        while (view != null) {
+            if (view == target) return true;
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return false;
+    }
+
+    private boolean openTmdbMatch() {
+        int position = mHeroPosition;
+        if (position < 0 || position >= mAdapter.getItemCount()) return false;
+        History item = mAdapter.getItem(position);
+        if (item == null || TextUtils.isEmpty(item.getVodName())) return false;
+        Vod vod = new Vod();
+        vod.setName(item.getVodName());
+        vod.setId(item.getVodId());
+        vod.setPic(item.getVodPic());
+        TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
+            if (tmdb == null || mBinding == null) return;
+            final String key = mHeroKey;
+            // 选完候选先把这张横版剧照铺上，detail（logo/简介/评分）回来再整体刷新
+            String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
+            if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
+            mResolver.resolve(tmdb, item.getVodName(), info -> {
+                if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
+                applyHero(item, info);
+            });
+        }).show(this);
+        return true;
+    }
 
     /** 「查看详情」：与 261124 一致，进这部剧的详情页（带来源站点与记录信息）。 */
     private void onResumeDetail(History item) {

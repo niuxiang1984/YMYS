@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.TransitionDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.ViewGroup;
@@ -33,8 +34,12 @@ public class HeroImageView extends AppCompatImageView {
     private static final long FADE_MS = 260L;
 
     private String loadedUrl;
+    private String displayedUrl;
+    private Bitmap currentBitmap;
     private boolean lastUnfit;
     private CustomTarget<Drawable> target;
+    private Runnable pendingReady;
+    private Runnable pendingUnfit;
 
     public HeroImageView(Context context) {
         this(context, null);
@@ -50,19 +55,49 @@ public class HeroImageView extends AppCompatImageView {
     }
 
     /**
-     * 换 hero 底图并淡入。传 null 时直接清空，不做动画。
+     * 换 hero 底图。传 null 时直接清空，不做动画。
+     *
+     * <p>有旧图时走双层交叉淡入（旧图垫底、新图叠上淡入），这样切剧时画面不会先回到
+     * 底色再亮起来——261124 的 HeroImageView 也是这个行为。
      */
     public void setHeroBitmap(@Nullable Bitmap bitmap) {
         if (bitmap == null) {
             animate().cancel();
             setAlpha(1f);
             setImageDrawable(null);
+            currentBitmap = null;
             return;
         }
+        Bitmap previous = currentBitmap;
         animate().cancel();
-        setAlpha(0f);
-        setImageBitmap(bitmap);
-        animate().alpha(1f).setDuration(FADE_MS).start();
+        setAlpha(1f);
+        if (previous == null || previous == bitmap || previous.isRecycled()) {
+            setImageBitmap(bitmap);
+            currentBitmap = bitmap;
+            return;
+        }
+        Drawable[] layers = new Drawable[]{
+                new BitmapDrawable(getResources(), previous),
+                new BitmapDrawable(getResources(), bitmap)};
+        TransitionDrawable crossFade = new TransitionDrawable(layers);
+        crossFade.setCrossFadeEnabled(true);
+        setImageDrawable(crossFade);
+        crossFade.startTransition((int) FADE_MS);
+        currentBitmap = bitmap;
+        final Bitmap settled = bitmap;
+        postDelayed(() -> {
+            if (currentBitmap == settled) setImageBitmap(settled);
+        }, FADE_MS + 40);
+    }
+
+    /** 当前是否已经铺着某张（未被判为竖版）的剧照。 */
+    public boolean hasArtwork() {
+        return currentBitmap != null;
+    }
+
+    /** 当前铺着的剧照是不是这一张。 */
+    public boolean isShowing(String url) {
+        return !TextUtils.isEmpty(url) && TextUtils.equals(url, displayedUrl);
     }
 
     /**
@@ -83,16 +118,22 @@ public class HeroImageView extends AppCompatImageView {
     public void loadArtwork(String url, @Nullable Runnable onReady, @Nullable Runnable onUnfit) {
         if (TextUtils.isEmpty(url)) {
             loadedUrl = null;
+            displayedUrl = null;
             lastUnfit = false;
+            pendingReady = null;
+            pendingUnfit = null;
             clearTarget();
             setHeroBitmap(null);
             return;
         }
+        pendingReady = onReady;
+        pendingUnfit = onUnfit;
         if (TextUtils.equals(url, loadedUrl)) {
-            if (lastUnfit) {
-                if (onUnfit != null) onUnfit.run();
-            } else if (onReady != null) {
-                onReady.run();
+            // 同一张图：已经在屏上就直接回调，还在路上就等当前请求回来
+            if (!TextUtils.isEmpty(displayedUrl) && TextUtils.equals(url, displayedUrl)) {
+                run(pendingReady);
+            } else if (lastUnfit) {
+                run(pendingUnfit);
             }
             return;
         }
@@ -102,21 +143,26 @@ public class HeroImageView extends AppCompatImageView {
         target = new CustomTarget<Drawable>() {
             @Override
             public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                if (!TextUtils.equals(loadedUrl, url)) return;
                 if (resource instanceof BitmapDrawable) {
                     Bitmap bitmap = ((BitmapDrawable) resource).getBitmap();
-                    setHeroBitmap(bitmap);
-                    lastUnfit = bitmap.getWidth() > 0 && bitmap.getHeight() > 0
+                    boolean unfit = bitmap.getWidth() > 0 && bitmap.getHeight() > 0
                             && bitmap.getWidth() / (float) bitmap.getHeight() < 1.5f;
-                    if (lastUnfit) {
-                        if (onUnfit != null) onUnfit.run();
-                    } else if (onReady != null) {
-                        onReady.run();
+                    lastUnfit = unfit;
+                    if (unfit) {
+                        // 竖版海报不能当整屏剧照：不铺，交给上层继续用竖海报兜底
+                        run(pendingUnfit);
+                        return;
                     }
+                    setHeroBitmap(bitmap);
+                    displayedUrl = url;
+                    run(pendingReady);
                 } else {
-                    setAlpha(0f);
+                    lastUnfit = false;
+                    setAlpha(1f);
                     setImageDrawable(resource);
-                    animate().alpha(1f).setDuration(FADE_MS).start();
-                    if (onReady != null) onReady.run();
+                    displayedUrl = url;
+                    run(pendingReady);
                 }
             }
 
@@ -131,8 +177,9 @@ public class HeroImageView extends AppCompatImageView {
                     .listener(new RequestListener<Drawable>() {
                         @Override
                         public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Drawable> target1, boolean isFirstResource) {
+                            if (!TextUtils.equals(loadedUrl, url)) return false;
                             lastUnfit = true;
-                            if (onUnfit != null) onUnfit.run();
+                            run(pendingUnfit);
                             return false;
                         }
 
@@ -144,6 +191,10 @@ public class HeroImageView extends AppCompatImageView {
                     .into(target);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static void run(@Nullable Runnable runnable) {
+        if (runnable != null) runnable.run();
     }
 
     private void clearTarget() {

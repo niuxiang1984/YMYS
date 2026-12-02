@@ -19,10 +19,14 @@
     android:paddingBottom="0dp"
     android:stateListAnimator="@null">
 
+    <!--
+        尺寸写死 120×180：以前是 wrap_content，当 currentBorder（match_parent）显示时会被撑到
+        父级可用高度（430px），卡名按 layout_below 被推到屏外——用户截图里"卡名溢出屏幕"的根因。
+    -->
     <FrameLayout
         android:id="@+id/imageWrapper"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="120dp"
+        android:layout_height="180dp"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:duplicateParentState="true">

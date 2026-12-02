@@ -105,6 +105,10 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
     public void onViewRecycled(@NonNull ViewHolder holder) {
         super.onViewRecycled(holder);
         holder.setMarquee(false);
+        holder.binding.imageWrapper.animate().cancel();
+        holder.binding.imageWrapper.setScaleX(1f);
+        holder.binding.imageWrapper.setScaleY(1f);
+        holder.binding.imageWrapper.setTranslationZ(0f);
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
@@ -121,7 +125,7 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         private void setFocusListener() {
             itemView.setOnFocusChangeListener((v, hasFocus) -> {
                 setMarquee(hasFocus);
-                animateFocus(v, hasFocus);
+                animateFocus(hasFocus);
                 if (hasFocus) {
                     int position = getBindingAdapterPosition();
                     if (position != RecyclerView.NO_POSITION && position < getItemCount()) {
@@ -131,14 +135,19 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
             });
         }
 
-        private void animateFocus(View view, boolean focused) {
-            view.animate().cancel();
-            view.animate()
+        /**
+         * 261124 的放大只作用在图片容器上：红框和海报一起放大，卡名原地不动。
+         * 以前放大的是整个 itemView，卡名跟着被推下去、溢出屏幕（用户截图里红框框到卡名那个 bug）。
+         */
+        private void animateFocus(boolean focused) {
+            View target = binding.imageWrapper;
+            target.animate().cancel();
+            target.animate()
                     .scaleX(focused ? FOCUS_SCALE : 1f)
                     .scaleY(focused ? FOCUS_SCALE : 1f)
                     .setDuration(focused ? FOCUS_IN_MS : FOCUS_OUT_MS)
                     .start();
-            view.setTranslationZ(focused ? FOCUS_Z : 0f);
+            target.setTranslationZ(focused ? FOCUS_Z : 0f);
         }
 
         private void setMarquee(boolean active) {

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 「查看详情」：非聚焦无底、聚焦纯白实心胶囊（261124 的常态/聚焦切换） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/shape_history_resume_focused" android:state_focused="true" />
+    <item android:drawable="@drawable/shape_history_resume_focused" android:state_pressed="true" />
+    <item android:drawable="@drawable/shape_history_resume_normal" />
+</selector>
