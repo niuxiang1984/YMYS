@@ -44,20 +44,22 @@
             android:textSize="13sp"
             android:visibility="gone" />
 
-        <!-- 261124 搜索卡左上角备注：10sp 粗体白字 + 阴影，纯文字不带底色 -->
+        <!-- 261124 搜索卡左上角备注：10sp 粗体白字 + 半透明黑胶囊底，高度随文字自适应 -->
         <TextView
             android:id="@+id/remark"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="start|top"
             android:layout_margin="4dp"
+            android:background="@drawable/bg_remark_capsule"
             android:ellipsize="marquee"
+            android:gravity="center"
             android:marqueeRepeatLimit="marquee_forever"
             android:maxWidth="180dp"
-            android:shadowColor="@color/black"
-            android:shadowDx="0"
-            android:shadowDy="0"
-            android:shadowRadius="6"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
             android:singleLine="true"
             android:textColor="@color/white"
             android:textSize="10sp"
