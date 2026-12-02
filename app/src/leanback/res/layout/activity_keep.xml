@@ -202,35 +202,30 @@
 
             </LinearLayout>
 
-            <!-- 站点胶囊行（当前剧收藏自哪个站点） -->
-            <LinearLayout
+            <!-- 站点胶囊行（这部追剧在哪些站点都能看，横向可滚） -->
+            <HorizontalScrollView
                 android:id="@+id/keepSiteRow"
                 android:layout_width="match_parent"
                 android:layout_height="28dp"
                 android:layout_marginBottom="10dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:focusable="false"
+                android:overScrollMode="never"
                 android:paddingStart="24dp"
-                android:paddingEnd="24dp">
+                android:paddingEnd="24dp"
+                android:scrollbars="none">
 
-                <TextView
-                    android:id="@+id/keepSiteText"
+                <LinearLayout
+                    android:id="@+id/keepSiteBar"
                     android:layout_width="wrap_content"
-                    android:layout_height="24dp"
-                    android:background="@drawable/bg_remark_capsule"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxWidth="360dp"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="12sp"
-                    tools:text="剧圈 · APP" />
+                    android:layout_height="28dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
 
-            </LinearLayout>
+            </HorizontalScrollView>
 
             <FrameLayout
                 android:layout_width="match_parent"

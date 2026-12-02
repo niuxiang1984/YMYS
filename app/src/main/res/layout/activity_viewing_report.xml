@@ -116,6 +116,10 @@
                 <!-- 概览卡片 -->
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
@@ -162,6 +166,10 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/aiCard"
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -215,6 +223,10 @@
                 <!-- 时间分布卡片 -->
                 <com.google.android.material.card.MaterialCardView
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -250,6 +262,10 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/genreCard"
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -285,6 +301,10 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/peopleCard"
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -320,6 +340,10 @@
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/badgeCard"
                     style="@style/Widget.Material3.CardView.Filled"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#D9FFFFFF"
+                    app:strokeWidth="1.5dp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"

@@ -160,7 +160,11 @@ public final class SeasonCalendar {
             TmdbItem item = items.get(0);
             Show show = new Show();
             show.tv = "tv".equalsIgnoreCase(item.getMediaType());
-            if (!show.tv) return show;
+            if (!show.tv) {
+                // 电影没有「在更」的概念，直接归到完结剧
+                show.ended = true;
+                return show;
+            }
             JsonObject detail = null;
             try {
                 detail = service.detail(item, config, false);
@@ -168,7 +172,11 @@ public final class SeasonCalendar {
             }
             if (detail != null) {
                 String status = string(detail, "status");
-                show.ended = "Ended".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status);
+                if (!TextUtils.isEmpty(status)) {
+                    show.ended = "Ended".equalsIgnoreCase(status) || "Canceled".equalsIgnoreCase(status);
+                } else {
+                    show.ended = stale(detail, 30);
+                }
             }
             int season = seasonNo(name);
             JsonObject seasonJson = service.season(item, season, config);
@@ -196,8 +204,20 @@ public final class SeasonCalendar {
         }
     }
 
-    private static boolean inWindow(String date) {
-        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+    /** status 缺失时的兜底：最后一集已经播完超过 N 天，就当作完结。 */
+    private static boolean stale(JsonObject detail, int days) {
+        try {
+            if (!detail.has("last_episode_to_air") || detail.get("last_episode_to_air").isJsonNull()) return false;
+            String air = string(detail.getAsJsonObject("last_episode_to_air"), "air_date");
+            if (TextUtils.isEmpty(air)) return false;
+            long time = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(air).getTime();
+            return System.currentTimeMillis() - time > days * 24L * 3600 * 1000;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static boolean inWindow(String date) {        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         try {
             Calendar today = Calendar.getInstance();
             dayStart(today, -DAYS_BACK);

@@ -71,6 +71,8 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     /** 全部收藏（按剧名去重后的第一部）。 */
     private final List<Keep> mAll = new ArrayList<>();
+    /** 剧名 → 收藏过它的站点名（去重，保持插入顺序）。 */
+    private final Map<String, List<String>> mSites = new LinkedHashMap<>();
     private String mSelectedTab = "";
     private String mHeroKey = "";
     private int mHeroPosition = RecyclerView.NO_POSITION;
@@ -137,10 +139,16 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     private void getKeep() {
         mAll.clear();
+        mSites.clear();
         Map<String, Keep> unique = new LinkedHashMap<>();
         for (Keep item : Keep.getVod()) {
             if (item == null || TextUtils.isEmpty(item.getVodName())) continue;
             if (!unique.containsKey(item.getVodName())) unique.put(item.getVodName(), item);
+            // 同一部剧可能在多个站点都收藏过：站点行要把它们都摆出来
+            String site = item.getSiteName();
+            if (TextUtils.isEmpty(site)) continue;
+            List<String> sites = mSites.computeIfAbsent(item.getVodName(), k -> new ArrayList<>());
+            if (!sites.contains(site)) sites.add(site);
         }
         mAll.addAll(unique.values());
         buildDateBar();
@@ -290,7 +298,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mHeroPosition = position;
         hidePosterCard();
         if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, "");
-        mBinding.keepSiteText.setText(item.getSiteName());
+        mBinding.keepSiteBar.post(() -> fillSiteRow(item));
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
         mBinding.heroLogoImg.setVisibility(View.GONE);
@@ -335,8 +343,36 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mBinding.heroNameText.setVisibility(View.VISIBLE);
     }
 
-    private void showPosterCard(Keep item, String tmdbPoster) {
-        String pic = TextUtils.isEmpty(tmdbPoster) ? item.getVodPic() : tmdbPoster;
+    /** 站点胶囊行：这部剧收藏过的每个站点一枚胶囊，当前站点更亮。 */
+    private void fillSiteRow(Keep item) {
+        if (mBinding == null || item == null) return;
+        LinearLayout bar = mBinding.keepSiteBar;
+        bar.removeAllViews();
+        List<String> sites = mSites.get(item.getVodName());
+        if (sites == null || sites.isEmpty()) {
+            if (TextUtils.isEmpty(item.getSiteName())) return;
+            sites = new ArrayList<>();
+            sites.add(item.getSiteName());
+        }
+        for (String site : sites) {
+            TextView chip = new TextView(this);
+            chip.setText(site);
+            chip.setTextSize(12);
+            chip.setSingleLine(true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setMaxWidth(ResUtil.dp2px(200));
+            chip.setBackgroundResource(R.drawable.bg_remark_capsule);
+            chip.setTextColor(site.equals(item.getSiteName()) ? 0xFFFFFFFF : 0xB3FFFFFF);
+            chip.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(24));
+            lp.rightMargin = ResUtil.dp2px(8);
+            bar.addView(chip, lp);
+        }
+    }
+
+    private void showPosterCard(Keep item, String tmdbPoster) {        String pic = TextUtils.isEmpty(tmdbPoster) ? item.getVodPic() : tmdbPoster;
         if (TextUtils.isEmpty(pic)) {
             mBinding.posterCard.setVisibility(View.GONE);
             return;
