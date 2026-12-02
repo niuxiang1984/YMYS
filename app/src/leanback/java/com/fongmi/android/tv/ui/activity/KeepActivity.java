@@ -10,7 +10,9 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -18,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
@@ -26,13 +29,19 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Keep;
+import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityKeepBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.model.SearchProgress;
+import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.ui.adapter.KeepAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.dialog.SourceSearchDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -71,11 +80,20 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     /** 全部收藏（按剧名去重后的第一部）。 */
     private final List<Keep> mAll = new ArrayList<>();
-    /** 剧名 → 收藏过它的站点名（去重，保持插入顺序）。 */
-    private final Map<String, List<String>> mSites = new LinkedHashMap<>();
+    /** 剧名 → 这部剧的收藏条目（不同站点各一条，对齐 261124 的站点行多站点切换）。 */
+    private final Map<String, List<Keep>> mSiteKeeps = new LinkedHashMap<>();
     private String mSelectedTab = "";
     private String mHeroKey = "";
+    private String mHeroSiteName = "";
     private int mHeroPosition = RecyclerView.NO_POSITION;
+    private HeroArtworkResolver.HeroInfo mHeroInfo;
+    private boolean mDeleteMode;
+    private SiteViewModel mSearchViewModel;
+    private SourceSearchDialog mSourceDialog;
+    private String mSourceKeyword = "";
+    private boolean mSourceVisible;
+    /** 长按站点胶囊后进入「删除预备」的那一枚（key），再点一下才真删。 */
+    private String mPendingSiteKey;
     private Runnable mPosterCardTask;
 
     public static void start(Activity activity) {
@@ -91,7 +109,20 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
     protected void initView(Bundle savedInstanceState) {
         setEmptyContent();
         setRecyclerView();
+        setSearchViewModel();
         getKeep();
+        focusInitialTab();
+    }
+
+    /** 进页默认焦点：追剧日历的当前选中项（261124 同款，卡片行要靠 DOWN 进）。 */
+    private void focusInitialTab() {
+        // 列表是异步 diff 的，showContent 之后系统可能把焦点塞给卡片行，稍等再落一次
+        mBinding.dateBar.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (isInCardRow()) return;
+            View tab = findTabView(mSelectedTab);
+            if (tab != null) tab.requestFocus();
+        }, 300);
     }
 
     private void setEmptyContent() {
@@ -125,30 +156,51 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         });
     }
 
+    /**
+     * 没有焦点时补一个默认焦点：与 261124 一致，落在追剧日历的当前选中项上（不是卡片第一张），
+     * 日历整体不可聚焦时才退到卡片行。
+     */
     private void focusFirstIfIdle() {
         mBinding.keepRecycler.post(() -> {
             if (isFinishing() || isDestroyed()) return;
+            if (getCurrentFocus() != null) return;
+            View tab = findTabView(mSelectedTab);
+            if (tab != null && tab.requestFocus()) return;
             if (mBinding.keepRecycler.getChildCount() == 0) return;
-            if (mBinding.keepRecycler.hasFocus()) return;
             View first = mBinding.keepRecycler.getChildAt(0);
             if (first != null) first.requestFocus();
         });
+    }
+
+    /** 列表清空 / 卡片行不可用时，把焦点交还追剧日历。 */
+    private void focusSelectedTab() {
+        mBinding.dateBar.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            View tab = findTabView(mSelectedTab);
+            if (tab != null) tab.requestFocus();
+        });
+    }
+
+    private View findTabView(String key) {
+        if (TextUtils.isEmpty(key)) return null;
+        for (int i = 0; i < mBinding.dateBar.getChildCount(); i++) {
+            View child = mBinding.dateBar.getChildAt(i);
+            if (child != null && key.equals(String.valueOf(child.getTag()))) return child;
+        }
+        return null;
     }
 
     // ---------------- 数据 ----------------
 
     private void getKeep() {
         mAll.clear();
-        mSites.clear();
+        mSiteKeeps.clear();
         Map<String, Keep> unique = new LinkedHashMap<>();
         for (Keep item : Keep.getVod()) {
             if (item == null || TextUtils.isEmpty(item.getVodName())) continue;
             if (!unique.containsKey(item.getVodName())) unique.put(item.getVodName(), item);
-            // 同一部剧可能在多个站点都收藏过：站点行要把它们都摆出来
-            String site = item.getSiteName();
-            if (TextUtils.isEmpty(site)) continue;
-            List<String> sites = mSites.computeIfAbsent(item.getVodName(), k -> new ArrayList<>());
-            if (!sites.contains(site)) sites.add(site);
+            // 同一部剧可能在多个站点都收藏过：站点行要把它们都摆出来，点哪枚就用哪个站点打开
+            mSiteKeeps.computeIfAbsent(item.getVodName(), k -> new ArrayList<>()).add(item);
         }
         mAll.addAll(unique.values());
         buildDateBar();
@@ -166,6 +218,12 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     /** 顶部追剧日历：完结剧 / 追更 / 今天 / +1 / +2 / +3。 */
     private void buildDateBar() {
+        // 重建会把正在聚焦的 tab 一起删掉，先记住它，重建后还回去（否则焦点掉到屏幕外）
+        String focusedKey = null;
+        for (int i = 0; i < mBinding.dateBar.getChildCount(); i++) {
+            View child = mBinding.dateBar.getChildAt(i);
+            if (child != null && child.hasFocus()) focusedKey = String.valueOf(child.getTag());
+        }
         mBinding.dateBar.removeAllViews();
         boolean hasEnded = false;
         boolean hasSeries = false;
@@ -185,6 +243,12 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         }
         for (Tab tab : tabs) addTabView(tab);
         refreshTabStyles();
+        if (focusedKey != null) {
+            View restore = findTabView(focusedKey);
+            if (restore != null) restore.post(() -> {
+                if (getCurrentFocus() == null) restore.requestFocus();
+            });
+        }
     }
 
     private void addTabView(Tab tab) {
@@ -216,13 +280,21 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         item.addView(dot);
 
         if (tab.enabled) {
-            item.setOnFocusChangeListener((v, hasFocus) -> refreshTabStyles());
+            // 261124 的日期条是「焦点即选中」：左右移动就切日期、刷新列表与红点，不用再按 OK
+            item.setOnFocusChangeListener((v, hasFocus) -> {
+                if (hasFocus && !keyEquals(tab.key)) applyTab(tab.key);
+                else refreshTabStyles();
+            });
             item.setOnClickListener(v -> {
-                applyTab(tab.key);
+                if (!keyEquals(tab.key)) applyTab(tab.key);
                 refreshTabStyles();
             });
         }
         mBinding.dateBar.addView(item);
+    }
+
+    private boolean keyEquals(String key) {
+        return key != null && key.equals(mSelectedTab);
     }
 
     /** 红点跟着选中项走，文字亮度跟着焦点/禁用走（对齐 261124 的 C2 三态）。 */
@@ -254,6 +326,27 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         else items = filterByDate(key);
         mAdapter.setItems(items);
         refreshTabStyles();
+        if (items.isEmpty()) {
+            mHeroPosition = RecyclerView.NO_POSITION;
+            mHeroKey = "";
+            focusSelectedTab();
+            return;
+        }
+        // 切日期后 hero 跟着这个日期的第一部走（261124 同款：换日期 hero/meta 立即刷新）
+        if (!isInCardRow()) {
+            mBinding.keepRecycler.scrollToPosition(0);
+            updateHero(items.get(0), 0);
+        } else {
+            refreshHeroMeta();
+        }
+    }
+
+    /** 只重算 meta 文本（切日期时集数尾巴要变，剧照/logo 不动）。 */
+    private void refreshHeroMeta() {
+        if (mBinding == null) return;
+        if (mHeroPosition == RecyclerView.NO_POSITION || mAdapter.getItemCount() == 0) return;
+        int position = Math.min(mHeroPosition, mAdapter.getItemCount() - 1);
+        mBinding.heroMetaText.setText(buildMeta(mAdapter.getItem(position), mHeroInfo));
     }
 
     /** 完结剧（ended=true）/ 追更（还在更新）两个入口的筛选。 */
@@ -296,9 +389,10 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         String key = item.getVodName() + "|" + item.getSiteKey() + "|" + position;
         mHeroKey = key;
         mHeroPosition = position;
+        mHeroInfo = null;
         hidePosterCard();
         if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, "");
-        mBinding.keepSiteBar.post(() -> fillSiteRow(item));
+        fillSiteRow(item);
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
         mBinding.heroLogoImg.setVisibility(View.GONE);
@@ -313,6 +407,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     private void applyHero(Keep item, HeroArtworkResolver.HeroInfo info) {
         if (info == null) return;
+        mHeroInfo = info;
         if (!TextUtils.isEmpty(info.backdrop)) {
             mBinding.heroBg.loadArtwork(info.backdrop, this::hidePosterCard, () -> showPosterCard(item, info.poster));
             schedulePosterCardFallback(item, info);
@@ -324,9 +419,22 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
             showHeroName(item);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
+            applyHeroLogoHeight();
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
             com.bumptech.glide.Glide.with(this).load(info.logo).dontAnimate()
                     .override(com.bumptech.glide.request.target.Target.SIZE_ORIGINAL, com.bumptech.glide.request.target.Target.SIZE_ORIGINAL)
+                    .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
+                            showHeroName(item);
+                            return false;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                            return false;
+                        }
+                    })
                     .into(mBinding.heroLogoImg);
         }
         mBinding.heroMetaText.setText(buildMeta(item, info));
@@ -343,33 +451,128 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mBinding.heroNameText.setVisibility(View.VISIBLE);
     }
 
-    /** 站点胶囊行：这部剧收藏过的每个站点一枚胶囊，当前站点更亮。 */
+    /**
+     * hero 剧名 logo 的尺寸口径与首页完全一致：高度按屏高 22%、宽度封顶 min(540dp, 屏宽 32%)，
+     * 这样横版长 logo 不会在收藏页被撑成一条横贯半屏的长条（原来 XML 里固定 72dp 高、宽度 wrap）。
+     */
+    private void applyHeroLogoHeight() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int height = Math.round(dm.heightPixels * 0.22f);
+        int maxWidth = Math.min(ResUtil.dp2px(540), Math.round(dm.widthPixels * 0.32f));
+        ViewGroup.LayoutParams params = mBinding.heroLogoImg.getLayoutParams();
+        mBinding.heroLogoImg.setMaxWidth(maxWidth);
+        if (params.height == height && params.width == ViewGroup.LayoutParams.WRAP_CONTENT) return;
+        params.height = height;
+        params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        mBinding.heroLogoImg.setLayoutParams(params);
+    }
+
+    /**
+     * 站点胶囊行：这部剧收藏过的每个站点一枚胶囊。
+     *
+     * <p>与 261124 的站点行（HorizontalGridView）一致：胶囊可聚焦、可左右选，
+     * OK 就用这个站点打开；MENU 进删除态后 OK 删掉这个站点的收藏。
+     */
     private void fillSiteRow(Keep item) {
         if (mBinding == null || item == null) return;
+        mHeroSiteName = item.getSiteName();
         LinearLayout bar = mBinding.keepSiteBar;
-        bar.removeAllViews();
-        List<String> sites = mSites.get(item.getVodName());
-        if (sites == null || sites.isEmpty()) {
-            if (TextUtils.isEmpty(item.getSiteName())) return;
-            sites = new ArrayList<>();
-            sites.add(item.getSiteName());
+        List<Keep> keeps = mSiteKeeps.get(item.getVodName());
+        if (keeps == null || keeps.isEmpty()) {
+            keeps = new ArrayList<>();
+            keeps.add(item);
         }
-        for (String site : sites) {
+        // 同一站点只留一枚胶囊（不同 cid 下收藏同一部剧时 DB 里会有多条，视觉上不该重复）
+        Map<String, Keep> dedupe = new LinkedHashMap<>();
+        for (Keep keep : keeps) dedupe.putIfAbsent(keep.getKey(), keep);
+        List<Keep> targets = new ArrayList<>(dedupe.values());
+        // 按目标数量裁/建，不整行 removeAllViews（避免刚 add 的 chip 在同帧里显示两份）
+        while (bar.getChildCount() > targets.size()) bar.removeViewAt(bar.getChildCount() - 1);
+        while (bar.getChildCount() < targets.size()) {
             TextView chip = new TextView(this);
-            chip.setText(site);
-            chip.setTextSize(12);
-            chip.setSingleLine(true);
-            chip.setGravity(Gravity.CENTER);
-            chip.setEllipsize(TextUtils.TruncateAt.END);
-            chip.setMaxWidth(ResUtil.dp2px(200));
-            chip.setBackgroundResource(R.drawable.bg_remark_capsule);
-            chip.setTextColor(site.equals(item.getSiteName()) ? 0xFFFFFFFF : 0xB3FFFFFF);
-            chip.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
+            chip.setTag(Integer.valueOf(0));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(24));
             lp.rightMargin = ResUtil.dp2px(8);
             bar.addView(chip, lp);
         }
+        for (int i = 0; i < targets.size(); i++) {
+            Keep keep = targets.get(i);
+            TextView chip = (TextView) bar.getChildAt(i);
+            chip.setTag(keep);
+            chip.setText(TextUtils.isEmpty(keep.getSiteName()) ? "默认" : keep.getSiteName());
+            chip.setTextSize(12);
+            chip.setSingleLine(true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setMaxWidth(ResUtil.dp2px(200));
+            chip.setPadding(ResUtil.dp2px(12), 0, ResUtil.dp2px(12), 0);
+            chip.setFocusable(true);
+            chip.setFocusableInTouchMode(true);
+            chip.setOnFocusChangeListener((v, hasFocus) -> {
+                if (!hasFocus) mPendingSiteKey = null;   // 焦点移开就撤销删除预备
+                styleSiteChip((TextView) v);
+            });
+            // 261124 同款：长按站点 → 前面冒垃圾桶，再点一下才真删；短按 = 用这个站点进详情
+            chip.setOnLongClickListener(v -> {
+                mPendingSiteKey = keep.getKey();
+                styleSiteChip((TextView) v);
+                return true;
+            });
+            chip.setOnClickListener(v -> {
+                if (mDeleteMode || TextUtils.equals(keep.getKey(), mPendingSiteKey)) {
+                    mPendingSiteKey = null;
+                    deleteSite(keep);
+                } else {
+                    openKeep(keep);
+                }
+            });
+            styleSiteChip(chip);
+        }
+    }
+
+    /** 站点胶囊：删除态/删除预备（红描边+垃圾桶）、聚焦（白实心黑字）、常态（当前站点更亮）。 */
+    private void styleSiteChip(TextView chip) {
+        Object tag = chip.getTag();
+        Keep keep = tag instanceof Keep ? (Keep) tag : null;
+        boolean pending = keep != null && TextUtils.equals(keep.getKey(), mPendingSiteKey);
+        if (mDeleteMode || pending) {
+            boolean focused = chip.hasFocus();
+            chip.setBackgroundResource(focused ? R.drawable.bg_keep_site_chip_focus : R.drawable.bg_keep_site_chip_del);
+            chip.setTextColor(focused ? 0xFFFF3B30 : 0xFFFF8A80);
+            Drawable icon = ContextCompat.getDrawable(this, R.drawable.ic_vod_delete);
+            if (icon != null) {
+                int size = ResUtil.dp2px(13);
+                icon.setBounds(0, 0, size, size);
+                icon.setTint(focused ? 0xFFFF3B30 : 0xFFFF8A80);
+                chip.setCompoundDrawablePadding(ResUtil.dp2px(4));
+                chip.setCompoundDrawables(icon, null, null, null);
+            }
+        } else {
+            chip.setCompoundDrawables(null, null, null, null);
+            if (chip.hasFocus()) {
+                chip.setBackgroundResource(R.drawable.bg_keep_site_chip_focus);
+                chip.setTextColor(0xFF101014);
+            } else {
+                boolean current = keep != null && TextUtils.equals(keep.getSiteName(), mHeroSiteName);
+                chip.setBackgroundResource(R.drawable.bg_remark_capsule);
+                chip.setTextColor(current ? 0xFFFFFFFF : 0xB3FFFFFF);
+            }
+        }
+    }
+
+    /** 站点删除：只删这一条站点收藏（同剧其他站点保留）。 */
+    private void deleteSite(Keep keep) {
+        if (keep == null) return;
+        mPendingSiteKey = null;
+        keep.delete();
+        getKeep();
+        mBinding.keepSiteBar.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (getCurrentFocus() != null) return;
+            if (mBinding.keepSiteBar.getChildCount() > 0 && mBinding.keepSiteBar.getChildAt(0).requestFocus()) return;
+            if (mBinding.keepRecycler.getChildCount() > 0) mBinding.keepRecycler.getChildAt(0).requestFocus();
+        });
     }
 
     private void showPosterCard(Keep item, String tmdbPoster) {        String pic = TextUtils.isEmpty(tmdbPoster) ? item.getVodPic() : tmdbPoster;
@@ -446,6 +649,16 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public void onItemClick(Keep item) {
+        openKeep(item);
+    }
+
+    /** 打开一条收藏：优先用它的站点/配置；配置不在当前列表时先切配置（对齐 261124 的 z2）。 */
+    private void openKeep(Keep item) {
+        if (item == null) return;
+        if (TextUtils.isEmpty(item.getSiteKey())) {
+            CollectActivity.start(this, item.getVodName());
+            return;
+        }
         Config config = Config.find(item.getCid());
         if (config == null) CollectActivity.start(this, item.getVodName());
         else if (item.getCid() != VodConfig.getCid()) loadConfig(config, item);
@@ -476,34 +689,192 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public void onItemDelete(Keep item, int position) {
+        if (item == null) return;
+        mAll.remove(item);
+        List<Keep> keeps = mSiteKeeps.get(item.getVodName());
+        if (keeps != null) keeps.remove(item);
         mAdapter.remove(item.delete(), () -> {
-            if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
-            getKeep();
+            if (mAdapter.getItemCount() == 0) {
+                setDeleteMode(false);
+                mHeroPosition = RecyclerView.NO_POSITION;
+                mHeroKey = "";
+                focusSelectedTab();
+            } else {
+                refreshHeroMeta();
+            }
         });
     }
 
+    /**
+     * 长按卡片 = 和首页一样弹换源搜索弹窗（261124 的 quick search，不是删除）。
+     * 删除走 MENU 键进删除态（卡片显示垃圾桶，点一下即删）。
+     */
     @Override
-    public boolean onLongClick() {
-        if (mAdapter.getItemCount() == 0) return false;
-        if (mAdapter.isDelete()) {
-            onDeleteAll();
-            return true;
-        }
-        mAdapter.setDelete(true);
+    public boolean onLongClick(Keep item) {
+        if (item == null) return false;
+        if (mDeleteMode) return true;
+        showSourceSearch(item.getVodName());
         return true;
     }
 
-    private void onDeleteAll() {
-        new WebHtvAlertDialogBuilder(this)
-                .setTitle("删除全部收藏？")
-                .setMessage("全部追剧记录将被删除。")
-                .setNegativeButton(R.string.dialog_negative, null)
-                .setPositiveButton(R.string.dialog_positive, (dialog, which) -> {
-                    Keep.deleteAll();
-                    mAdapter.setDelete(false);
-                    getKeep();
-                })
-                .show();
+    /** 删除态：卡片行显示垃圾桶遮罩、站点胶囊转红描边；再按 MENU / BACK 退出（对齐 261124）。 */
+    private void setDeleteMode(boolean on) {
+        mDeleteMode = on;
+        mAdapter.setDelete(on);
+        refreshSiteChips();
+    }
+
+    private void refreshSiteChips() {
+        for (int i = 0; i < mBinding.keepSiteBar.getChildCount(); i++) {
+            View child = mBinding.keepSiteBar.getChildAt(i);
+            if (child instanceof TextView) styleSiteChip((TextView) child);
+        }
+    }
+
+    // ---------------- 长按卡片：换源搜索弹窗（同首页 SourceSearchDialog） ----------------
+
+    private void setSearchViewModel() {
+        mSearchViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
+        mSearchViewModel.getSearch().observe(this, this::onSearchResult);
+        mSearchViewModel.getSearchProgress().observe(this, this::onSearchProgress);
+    }
+
+    private void onSearchResult(Result result) {
+        if (result == null) return;
+        if (mSourceDialog == null || !mSourceDialog.isShowing()) return;
+        mSourceDialog.addAll(result.getList());
+    }
+
+    private void onSearchProgress(SearchProgress progress) {
+        if (progress == null) return;
+        if (mSourceDialog == null || !mSourceDialog.isShowing()) return;
+        mSourceDialog.setProgress(progress.current(), progress.total(), progress.finished());
+    }
+
+    private void showSourceSearch(String keyword) {
+        if (TextUtils.isEmpty(keyword) || isFinishing()) return;
+        mSourceKeyword = keyword;
+        List<Site> sites = new ArrayList<>();
+        for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
+        if (mSourceDialog != null && mSourceDialog.isShowing()) mSourceDialog.dismiss();
+        mSourceDialog = SourceSearchDialog.create(this).keyword(keyword).sites(sites).filter("")
+                .listener(sourceListener()).onBack(() -> mSourceVisible = false).onDismiss(() -> mSourceVisible = false);
+        mSourceVisible = true;
+        mSourceDialog.show();
+        if (!sites.isEmpty()) mSearchViewModel.searchContent(sites, keyword, true);
+    }
+
+    private SourceSearchDialog.Listener sourceListener() {
+        return new SourceSearchDialog.Listener() {
+            @Override
+            public void onItemClick(Vod item) {
+                if (item == null) return;
+                if (mSourceDialog != null) mSourceDialog.dismiss();
+                String key = TextUtils.isEmpty(item.getSiteKey()) ? VodConfig.get().getHome().getKey() : item.getSiteKey();
+                String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
+                VideoActivity.start(KeepActivity.this, key, id, item.getName(), item.getPic(), item.getRemarks());
+            }
+
+            @Override
+            public void onSitesChanged(List<Site> enabled) {
+                if (enabled == null || enabled.isEmpty() || TextUtils.isEmpty(mSourceKeyword)) return;
+                if (mSourceDialog != null) mSourceDialog.restart();
+                mSearchViewModel.searchContent(enabled, mSourceKeyword, true);
+            }
+        };
+    }
+
+    // ---------------- 遥控器焦点（对齐 261124 的 dispatchKeyEvent） ----------------
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_MENU:
+                    setDeleteMode(!mDeleteMode);
+                    return true;
+                case KeyEvent.KEYCODE_BACK:
+                    if (mPendingSiteKey != null) {
+                        mPendingSiteKey = null;
+                        refreshSiteChips();
+                        return true;
+                    }
+                    if (mDeleteMode) {
+                        setDeleteMode(false);
+                        return true;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    if (isInCardRow() || isInSiteRow()) {
+                        if (focusUpFromRows()) return true;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (isInDateBar() || isInSiteRow()) {
+                        if (focusCardRow()) return true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    /** UP：卡片行 → 站点行 → 追剧日历的当前选中项（261124 就是这个回退顺序）。 */
+    private boolean focusUpFromRows() {
+        if (isInCardRow() && mBinding.keepSiteBar.getChildCount() > 0) {
+            View chip = currentSiteChip();
+            if (chip != null && chip.requestFocus()) return true;
+        }
+        View tab = findTabView(mSelectedTab);
+        if (tab != null && tab.requestFocus()) return true;
+        return mBinding.dateBar.getChildCount() > 0 && mBinding.dateBar.getChildAt(0).requestFocus();
+    }
+
+    /** DOWN：日历 / 站点行 → 卡片第一张。 */
+    private boolean focusCardRow() {
+        if (mAdapter.getItemCount() == 0) return false;
+        mBinding.keepRecycler.scrollToPosition(0);
+        mBinding.keepRecycler.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (getCurrentFocus() != null && isInCardRow()) return;
+            View child = mBinding.keepRecycler.getChildAt(0);
+            if (child != null) child.requestFocus();
+        });
+        return true;
+    }
+
+    /** 站点行里当前 hero 那枚胶囊；找不到就第一枚。 */
+    private View currentSiteChip() {
+        View first = null;
+        for (int i = 0; i < mBinding.keepSiteBar.getChildCount(); i++) {
+            View child = mBinding.keepSiteBar.getChildAt(i);
+            if (first == null) first = child;
+            if (child.getTag() instanceof Keep keep && TextUtils.equals(keep.getSiteName(), mHeroSiteName)) return child;
+        }
+        return first;
+    }
+
+    private boolean isInCardRow() {
+        return isDescendantOf(getCurrentFocus(), mBinding.keepRecycler);
+    }
+
+    private boolean isInSiteRow() {
+        return isDescendantOf(getCurrentFocus(), mBinding.keepSiteRow);
+    }
+
+    private boolean isInDateBar() {
+        return isDescendantOf(getCurrentFocus(), mBinding.dateScroll);
+    }
+
+    private boolean isDescendantOf(View child, View parent) {
+        while (child != null) {
+            if (child == parent) return true;
+            if (!(child.getParent() instanceof View)) return false;
+            child = (View) child.getParent();
+        }
+        return false;
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -519,8 +890,11 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     protected void onBackInvoked() {
-        if (mAdapter != null && mAdapter.isDelete()) mAdapter.setDelete(false);
-        else super.onBackInvoked();
+        if (mDeleteMode) {
+            setDeleteMode(false);
+            return;
+        }
+        super.onBackInvoked();
     }
 
     /** 一个日历节点。 */

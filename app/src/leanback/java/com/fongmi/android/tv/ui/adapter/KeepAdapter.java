@@ -37,7 +37,8 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
         void onItemDelete(Keep item, int position);
 
-        boolean onLongClick();
+        /** 长按卡片：和首页一样弹换源搜索弹窗（261124 的 quick search）。 */
+        boolean onLongClick(Keep item);
 
         /** 焦点落到某张卡上：驱动 hero 换成这部剧。 */
         void onItemFocus(Keep item, int position);
@@ -54,7 +55,7 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
     private void setClickListener(ViewHolder holder, Keep item) {
         View root = holder.itemView;
-        root.setOnLongClickListener(view -> listener.onLongClick());
+        root.setOnLongClickListener(view -> listener.onLongClick(item));
         root.setOnClickListener(view -> {
             if (isDelete()) listener.onItemDelete(item, holder.getBindingAdapterPosition());
             else listener.onItemClick(item);
