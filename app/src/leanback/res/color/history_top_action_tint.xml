@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 历史页右上角圆钮图标着色：常态白，聚焦（纯白圆）转黑 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#ff000000" android:state_focused="true" />
+    <item android:color="#ff000000" android:state_pressed="true" />
+    <item android:color="@color/white" />
+</selector>

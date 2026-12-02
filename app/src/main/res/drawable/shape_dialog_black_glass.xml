@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 统一弹窗底：黑玻璃渐变 + 22dp 圆角 + 1dp 半透明白描边（除播放器播放界面外的所有弹窗） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:centerColor="#F518191F"
+        android:endColor="#EE0E1015"
+        android:startColor="#FB1B1D24" />
+    <corners android:radius="22dp" />
+    <stroke
+        android:width="1dp"
+        android:color="#66FFFFFF" />
+</shape>

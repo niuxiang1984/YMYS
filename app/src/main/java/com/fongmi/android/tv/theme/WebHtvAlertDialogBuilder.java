@@ -3,7 +3,9 @@ package com.fongmi.android.tv.theme;
 import android.content.Context;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 
+import com.fongmi.android.tv.R;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
@@ -20,15 +22,27 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
  * <p>Binding is a no-op whenever the active tokens equal the compiled baseline, so
  * the default appearance stays byte-identical to the previous behaviour and there is
  * no cost for users who never change the theme.
+ *
+ * <p>The panel is always replaced with the shared "black glass" plate
+ * ({@code shape_dialog_black_glass}: gradient + 22dp corners + 1dp translucent white
+ * stroke) so every non-player dialog shares one shell. The plate is set on the
+ * builder instead of the dialog theme because {@code backgroundTint} on a Material
+ * shape can only paint a flat colour and would hide the gradient and the stroke.
  */
 public class WebHtvAlertDialogBuilder extends MaterialAlertDialogBuilder {
 
     public WebHtvAlertDialogBuilder(Context context) {
         super(context);
+        applyGlassPanel(context);
     }
 
     public WebHtvAlertDialogBuilder(Context context, int themeResId) {
         super(context, themeResId);
+        applyGlassPanel(context);
+    }
+
+    private void applyGlassPanel(Context context) {
+        setBackground(ContextCompat.getDrawable(context, R.drawable.shape_dialog_black_glass));
     }
 
     @Override

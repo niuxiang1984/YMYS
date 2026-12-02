@@ -111,7 +111,8 @@
     <style name="Theme.WebHTV.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">
         <item name="android:windowNoTitle">true</item>
         <item name="alertDialogStyle">@style/Widget.WebHTV.Dialog</item>
-        <item name="android:windowBackground">@color/webhtv_color_surface_container_high</item>
+        <!-- 窗口底透明：黑玻璃渐变 + 22dp 圆角 + 1dp 半透明白描边由 shape_dialog_black_glass 提供（见 WebHtvAlertDialogBuilder） -->
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackground">@color/webhtv_color_surface_container_high</item>
         <item name="android:textColorPrimary">@color/webhtv_color_on_surface</item>
         <item name="android:textColorSecondary">@color/webhtv_color_on_surface_variant</item>
@@ -175,6 +176,8 @@
         <item name="android:textColorHint">@color/webhtv_color_on_surface_variant</item>
         <item name="android:textCursorDrawable">@drawable/shape_cursor_dialog</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.WebHTV.Rounded</item>
+        <!-- Material 面板 tint 已置透明（见 MaterialAlertDialog.WebHTV.Rounded），窗口底即黑玻璃渐变卡片 -->
+        <item name="android:windowBackground">@android:color/transparent</item>
         <!-- 同上：overlay 也要能解析 tv* 焦点语义属性。 -->
         <item name="tvFocusRing">@color/tv_item_focus_ring</item>
         <item name="tvCurrentRing">@color/tv_item_current_ring</item>
@@ -254,7 +257,8 @@
     </style>
 
     <style name="Widget.WebHTV.Dialog" parent="MaterialAlertDialog.Material3">
-        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <!-- 面板 tint 透明；真正的黑玻璃面板由 WebHtvAlertDialogBuilder 直接 setBackground 提供 -->
+        <item name="backgroundTint">@android:color/transparent</item>
         <item name="shapeAppearance">@style/ShapeAppearance.WebHTV.ExtraLarge</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.WebHTV.ExtraLarge</item>
     </style>
