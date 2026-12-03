@@ -55,6 +55,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDrawerDialog;
 import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
+import com.fongmi.android.tv.ui.fragment.HistoryFragment;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ImgUtil;
@@ -116,6 +117,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private Runnable mPosterCardTask;
     private Class mPendingClass;
     private int mCategoryRetry;
+    /** 快速历史：叠在首页上的历史面板，顶部菜单栏仍归首页。 */
+    private boolean mQuickHistory;
+    private HistoryFragment mHistoryFragment;
+    /** 小房子 ⇄ 时钟 上下互换的时长（261124 同款 160ms）。 */
+    private static final long HOME_ICON_SWAP = 160;
     private final List<Class> mTypes = new ArrayList<>();
     private final List<Vod> mHomeList = new ArrayList<>();
     /** 261124 的 R0：切过的分类结果按 typeId 缓存，切回来直接显示，不再赌站点接口这次能不能返回。 */
@@ -149,6 +155,44 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         setViewModel();
         loadConfig();
         mBinding.getRoot().post(this::restoreSourceDialog);
+    }
+
+    // ---------------- 快速历史（小房子按上键进入 / 时钟再按上键返回） ----------------
+
+    private void enterQuickHistory() {
+        if (mQuickHistory) return;
+        mQuickHistory = true;
+        animateHomeIcon(true);
+        if (mHistoryFragment == null) {
+            mHistoryFragment = new HistoryFragment();
+            getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.historyPanelContainer, mHistoryFragment)
+                    .commitNowAllowingStateLoss();
+            mHistoryFragment.setEmbedded(true);
+        }
+        mBinding.historyPanelContainer.setVisibility(View.VISIBLE);
+        mHistoryFragment.onShown();
+    }
+
+    /** 退出快速历史：图标换回小房子，焦点回到顶部菜单行。也供历史面板的空态按钮调用。 */
+    public void exitQuickHistory() {
+        if (!mQuickHistory) return;
+        mQuickHistory = false;
+        animateHomeIcon(false);
+        if (mHistoryFragment != null) mHistoryFragment.cancelDelete();
+        mBinding.historyPanelContainer.setVisibility(View.GONE);
+        mBinding.homeBtn.requestFocus();
+    }
+
+    /** 小房子里的两个图标上下互换：进历史时钟从下往上顶掉房子，回首页反过来。 */
+    private void animateHomeIcon(boolean history) {
+        float delta = ResUtil.dp2px(28);
+        mBinding.homeBtnHome.animate()
+                .translationY(history ? -delta : 0f)
+                .setDuration(HOME_ICON_SWAP).start();
+        mBinding.homeBtnHistory.animate()
+                .translationY(history ? 0f : delta)
+                .setDuration(HOME_ICON_SWAP).start();
     }
 
     @Override
@@ -219,12 +263,46 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     @Override
     public void onNavClick(NavMenuAdapter.NavItem item) {
         int action = item.getAction();
+        if (mQuickHistory && action == R.string.home_history_button) return;
+        if (mQuickHistory) exitQuickHistory();
         if (action == R.string.home_live) LiveActivity.start(this);
         else if (action == R.string.home_search) SearchActivity.startWithWall(this, mHeroPic);
         else if (action == R.string.home_history_button) HistoryActivity.start(this);
         else if (action == R.string.home_keep) KeepActivity.start(this);
         else if (action == R.string.home_push) PushActivity.start(this);
         else if (action == R.string.home_setting) SettingActivity.start(this);
+    }
+
+    /**
+     * 快速历史里的按键：上键逐层往回收（历史卡片 → 菜单行 → 小房子 → 回首页），
+     * 下键从菜单行进历史卡片；其余照旧。
+     */
+    private boolean handleQuickHistoryKey(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            if (getCurrentFocus() == mBinding.homeBtn) {
+                exitQuickHistory();
+                return true;
+            }
+            if (focusInside(mBinding.navRecycler)) {
+                mBinding.homeBtn.requestFocus();
+                return true;
+            }
+            if (mHistoryFragment != null && mHistoryFragment.isListFocused()) {
+                mBinding.navRecycler.requestFocus();
+                return true;
+            }
+            if (mHistoryFragment != null) {
+                mHistoryFragment.requestListFocus();
+                return true;
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.navRecycler)) {
+            if (mHistoryFragment != null) mHistoryFragment.requestListFocus();
+            return true;
+        }
+        if (mHistoryFragment != null && mHistoryFragment.handleKeyEvent(event)) return true;
+        return (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode);
     }
 
     @Override
@@ -1015,6 +1093,14 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     @Override
     protected void onBackInvoked() {
+        if (mQuickHistory) {
+            exitQuickHistory();
+            return;
+        }
+        if (mHistoryFragment != null && mHistoryFragment.isDeleteMode()) {
+            mHistoryFragment.cancelDelete();
+            return;
+        }
         moveTaskToBack(true);
     }
 
@@ -1065,19 +1151,28 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 SettingActivity.start(this);
                 return true;
             }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.recycler) && openTmdbMatch()) return true;
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler) && !focusInside(mBinding.homeBtn)) {
-                boolean hasChips = mBinding.typeRecycler.getVisibility() == View.VISIBLE;
-                // 261124：从分类行上移优先落到左侧小房子，而不是第一个菜单项
-                if (!hasChips || focusInside(mBinding.typeRecycler)) {
-                    if (mBinding.homeBtn.requestFocus()) return true;
+            if (mQuickHistory) {
+                if (handleQuickHistoryKey(keyCode, event)) return true;
+            } else {
+                // 小房子聚焦态再按上键：立刻切到快速历史（261124 的 quick history）
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP && getCurrentFocus() == mBinding.homeBtn) {
+                    enterQuickHistory();
+                    return true;
                 }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.recycler) && openTmdbMatch()) return true;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP && !focusInside(mBinding.navRecycler) && !focusInside(mBinding.homeBtn)) {
+                    boolean hasChips = mBinding.typeRecycler.getVisibility() == View.VISIBLE;
+                    // 261124：从分类行上移优先落到左侧小房子，而不是第一个菜单项
+                    if (!hasChips || focusInside(mBinding.typeRecycler)) {
+                        if (mBinding.homeBtn.requestFocus()) return true;
+                    }
+                }
+                if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode)) return true;
             }
-            if ((keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode)) return true;
         }
         boolean handled = super.dispatchKeyEvent(event);
         // 按键驱动焦点变化后校正卡片大小：焦点在卡片上才放大，移到分类/菜单/小房子立刻缩回
-        if (event.getAction() == KeyEvent.ACTION_UP) mBinding.recycler.post(() -> syncCardScale(getCurrentFocus()));
+        if (event.getAction() == KeyEvent.ACTION_UP && !mQuickHistory) mBinding.recycler.post(() -> syncCardScale(getCurrentFocus()));
         return handled;
     }
 }

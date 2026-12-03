@@ -606,12 +606,12 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         if (mDeleteMode || pending) {
             boolean focused = chip.hasFocus();
             chip.setBackgroundResource(focused ? R.drawable.bg_keep_site_chip_focus : R.drawable.bg_keep_site_chip_del);
-            chip.setTextColor(focused ? 0xFFFF3B30 : 0xFFFF8A80);
+            chip.setTextColor(focused ? 0xFFF04438 : 0xB3F04438);
             Drawable icon = ContextCompat.getDrawable(this, R.drawable.ic_vod_delete);
             if (icon != null) {
                 int size = ResUtil.dp2px(13);
                 icon.setBounds(0, 0, size, size);
-                icon.setTint(focused ? 0xFFFF3B30 : 0xFFFF8A80);
+                icon.setTint(focused ? 0xFFF04438 : 0xB3F04438);
                 chip.setCompoundDrawablePadding(ResUtil.dp2px(4));
                 chip.setCompoundDrawables(icon, null, null, null);
             }

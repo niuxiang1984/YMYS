@@ -34,7 +34,7 @@
         android:layout_marginStart="18dp"
         android:layout_marginEnd="18dp"
         android:layout_marginBottom="3dp"
-        android:background="#ff3b30"
+        android:background="#fff04438"
         android:scaleX="0" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

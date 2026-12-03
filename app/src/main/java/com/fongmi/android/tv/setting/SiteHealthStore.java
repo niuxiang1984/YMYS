@@ -29,7 +29,7 @@ public class SiteHealthStore {
     private static final long RETAIN_MS = TimeUnit.DAYS.toMillis(90);
     private static final int COLOR_GOOD = Color.parseColor("#0B8043");
     private static final int COLOR_WARN = Color.parseColor("#FFD54F");
-    private static final int COLOR_BAD = Color.parseColor("#FF5252");
+    private static final int COLOR_BAD = Color.parseColor("#FFF04438");
     private static final int COLOR_UNKNOWN = Color.parseColor("#80FFFFFF");
     private static final String REASON_EMPTY_RESULT = "EMPTY_RESULT";
     private static final Type TYPE = new TypeToken<Map<String, Health>>() {}.getType();

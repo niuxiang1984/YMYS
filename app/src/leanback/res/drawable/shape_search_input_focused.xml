@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 261124 搜索输入框聚焦：1dip #e50914 描边 + 8% 白底 + 12dip 圆角 -->
+<!-- 261124 搜索输入框聚焦：1dip #f04438 描边 + 8% 白底 + 12dip 圆角 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
 

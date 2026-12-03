@@ -25,7 +25,7 @@ import java.util.Locale;
 public class SettingClassicActivity extends BaseActivity {
 
     private static final String[] COLOR_NAMES = {"默认", "琥珀", "橙", "深橙", "亮红", "玫红", "默认红", "紫色", "绿色", "靛蓝", "蓝色", "蓝青", "青色"};
-    private static final int[] COLORS = {-1, 0xFFFFC107, 0xFFFF9800, 0xFFF57C00, 0xFFFF5252, 0xFFE91E63, 0xFFE50914, 0xFF9C27B0, 0xFF4CAF50, 0xFF3F51B5, 0xFF2196F3, 0xFF00ACC1, 0xFF00BCD4};
+    private static final int[] COLORS = {-1, 0xFFFFC107, 0xFFFF9800, 0xFFF57C00, 0xFFFF5252, 0xFFE91E63, 0xFFf04438, 0xFF9C27B0, 0xFF4CAF50, 0xFF3F51B5, 0xFF2196F3, 0xFF00ACC1, 0xFF00BCD4};
 
     private ActivitySettingClassicBinding mBinding;
     private String[] size;
@@ -87,7 +87,7 @@ public class SettingClassicActivity extends BaseActivity {
     private void setText() {
         int color = Setting.getThemeColor();
         mBinding.themeColorText.setText(color == -1 ? COLOR_NAMES[0] : String.format(Locale.US, "#%06X", 0xFFFFFF & color));
-        mBinding.themeColorSwatch.setBackgroundTintList(ColorStateList.valueOf(color == -1 ? 0xFFE50914 : color));
+        mBinding.themeColorSwatch.setBackgroundTintList(ColorStateList.valueOf(color == -1 ? 0xFFf04438 : color));
         mBinding.homeHistoryText.setText(getSwitch(Setting.isHomeHistory()));
         mBinding.searchUiText.setText(Setting.getSearchUi() == 0 ? "纵向" : "横向");
         size = ResUtil.getStringArray(R.array.select_size);

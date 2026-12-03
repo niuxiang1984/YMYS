@@ -7,7 +7,7 @@
             <corners android:radius="8dp" />
             <stroke
                 android:width="2dip"
-                android:color="#4de50914" />
+                android:color="#4df04438" />
         </shape>
     </item>
 
@@ -18,11 +18,7 @@
         android:top="1dip">
         <shape android:shape="rectangle">
             <corners android:radius="8dp" />
-            <gradient
-                android:angle="315"
-                android:endColor="#ffff6b6b"
-                android:startColor="#ffe50914"
-                android:type="linear" />
+            <solid android:color="#fff04438" />
         </shape>
     </item>
 

@@ -112,7 +112,7 @@ public class SettingPersonalActivity extends BaseActivity {
     private void setText() {
         int color = Setting.getThemeColor();
         mBinding.themeColorText.setText(getThemeColorText());
-        mBinding.themeColorSwatch.setBackgroundTintList(ColorStateList.valueOf(color == -1 ? 0xFFE50914 : color));
+        mBinding.themeColorSwatch.setBackgroundTintList(ColorStateList.valueOf(color == -1 ? 0xFFf04438 : color));
         mBinding.tmdbKeyText.setText(getTmdbKeyText());
         mBinding.tmdbHomeText.setText("0 条 · 0 张");
         mBinding.tmdbKeepPosterText.setText("0 条 · 0 张");
