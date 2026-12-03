@@ -121,7 +121,7 @@ public class SettingPersonalActivity extends BaseActivity {
         mBinding.keepConfigText.setText(getSwitch(Prefers.getBoolean(KEY_KEEP_SITE, true)));
         mBinding.quickSearchText.setText(getSwitch(Prefers.getBoolean(KEY_MANUAL_MATCH, false)));
         mBinding.quickHistoryText.setText(getSwitch(Prefers.getBoolean(KEY_QUICK_HISTORY, false)));
-        mBinding.historyStickyText.setText(getSwitch(Prefers.getBoolean(KEY_HISTORY_STICKY, true)));
+        mBinding.historyStickyText.setText(getSwitch(Prefers.getBoolean(KEY_HISTORY_STICKY, false)));
     }
 }
 

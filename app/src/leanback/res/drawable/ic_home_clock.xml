@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 快速历史图标：白色描边时钟（用户给定截图），聚焦时按上键回首页。 -->
+<!-- 快速历史图标：加粗描边时钟（用户给定截图加粗版），聚焦时按上键回首页。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,15 +8,15 @@
 
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,3.2a8.8,8.8 0 1,0 0,17.6a8.8,8.8 0 1,0 0,-17.6"
+        android:pathData="M12,3.0a9.0,9.0 0 1,0 0,18.0a9.0,9.0 0 1,0 0,-18.0"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7" />
+        android:strokeWidth="2.6" />
 
     <path
         android:fillColor="#00000000"
-        android:pathData="M12,7.3L12,12.5M12,12.5L15.4,14.3"
+        android:pathData="M12,7.2L12,12.6M12,12.6L15.6,14.4"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round" />
 
 </vector>

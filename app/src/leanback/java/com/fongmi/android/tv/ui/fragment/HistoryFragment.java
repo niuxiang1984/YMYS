@@ -115,7 +115,7 @@ public class HistoryFragment extends BaseFragment implements HistoryAdapter.OnCl
         if (mBinding != null) mBinding.historyRecycler.setNextFocusUpId(embedded ? R.id.navRecycler : View.NO_ID);
     }
 
-    /** 内嵌时集数文字挪到顶部图标下面；独立页保持 261124 的左上角位置。 */
+    /** 快速历史里集数文字隐藏（用户要求），独立页才显示。 */
     private void applySiteMargin() {
         if (mBinding == null) return;
         ViewGroup.LayoutParams raw = mBinding.pageSite.getLayoutParams();
@@ -127,6 +127,7 @@ public class HistoryFragment extends BaseFragment implements HistoryAdapter.OnCl
         lp.rightMargin = ResUtil.dp2px(SITE_MARGIN);
         lp.bottomMargin = 0;
         mBinding.pageSite.setLayoutParams(lp);
+        if (mEmbedded) mBinding.pageSite.setVisibility(View.GONE);
     }
 
     /** 面板被显示 / 数据可能过期时调一次。 */
@@ -163,12 +164,30 @@ public class HistoryFragment extends BaseFragment implements HistoryAdapter.OnCl
         if (isDeleteMode()) mAdapter.setDelete(false);
     }
 
-    /** 宿主的 dispatchKeyEvent 转发进来：卡片行按 DOWN 弹 TMDB 手动匹配。 */
+    /** 快速历史里"查看详情"焦点：从卡片上移、从时钟下移都落到它，再往下回卡片。 */
+    public boolean focusResume() {
+        if (mBinding == null || mBinding.btnResume.getVisibility() != View.VISIBLE) return false;
+        return mBinding.btnResume.requestFocus();
+    }
+
+    public boolean isResumeFocused() {
+        return mBinding != null && focusInside(mBinding.btnResume);
+    }
+
+    /** 宿主的 dispatchKeyEvent 转发进来：面板内部的上下焦点链优先在这里消化。 */
     public boolean handleKeyEvent(KeyEvent event) {
         if (mBinding == null || mAdapter == null) return false;
-        return event.getAction() == KeyEvent.ACTION_DOWN
-                && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN
-                && focusInside(mBinding.historyRecycler) && openTmdbMatch();
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && focusInside(mBinding.historyRecycler)
+                && mBinding.btnResume.getVisibility() == View.VISIBLE) {
+            return mBinding.btnResume.requestFocus();
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.btnResume)) {
+            requestListFocus();
+            return true;
+        }
+        return keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.historyRecycler) && openTmdbMatch();
     }
 
     private boolean isActive() {
@@ -417,7 +436,7 @@ public class HistoryFragment extends BaseFragment implements HistoryAdapter.OnCl
     private void bindEpisodeChip(History item) {
         String chip = episodeChip(item);
         mBinding.pageSite.setText(chip);
-        mBinding.pageSite.setVisibility(TextUtils.isEmpty(chip) ? View.GONE : View.VISIBLE);
+        mBinding.pageSite.setVisibility(mEmbedded || TextUtils.isEmpty(chip) ? View.GONE : View.VISIBLE);
     }
 
     private String episodeChip(History item) {

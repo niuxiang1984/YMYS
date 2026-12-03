@@ -34,6 +34,7 @@ import com.bumptech.glide.load.DataSource;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
+import com.github.catvod.utils.Prefers;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -120,6 +121,11 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     /** 快速历史：叠在首页上的历史面板，顶部菜单栏仍归首页。 */
     private boolean mQuickHistory;
     private HistoryFragment mHistoryFragment;
+    /** 进程内记住快速历史状态：进别的页面被 MuMu 重建回来时仍停在快速历史。 */
+    private static boolean sQuickHistory;
+    private static boolean sQuickHistoryBoot;
+    /** 设置-海报个性设置-历史常驻：开启则冷启动直接落快速历史。 */
+    private static final String KEY_HISTORY_STICKY = "poster_history_sticky";
     /** 小房子 ⇄ 时钟 上下互换的时长（261124 同款 160ms）。 */
     private static final long HOME_ICON_SWAP = 160;
     private final List<Class> mTypes = new ArrayList<>();
@@ -155,6 +161,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         setViewModel();
         loadConfig();
         mBinding.getRoot().post(this::restoreSourceDialog);
+        mBinding.getRoot().post(this::restoreQuickHistory);
     }
 
     // ---------------- 快速历史（小房子按上键进入 / 时钟再按上键返回） ----------------
@@ -162,6 +169,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void enterQuickHistory() {
         if (mQuickHistory) return;
         mQuickHistory = true;
+        sQuickHistory = true;
         animateHomeIcon(true);
         if (mHistoryFragment == null) {
             mHistoryFragment = new HistoryFragment();
@@ -174,14 +182,26 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mHistoryFragment.onShown();
     }
 
-    /** 退出快速历史：图标换回小房子，焦点回到顶部菜单行。也供历史面板的空态按钮调用。 */
+    /** 退出快速历史：图标换回小房子，焦点回到小房子。也供历史面板的空态按钮调用。 */
     public void exitQuickHistory() {
         if (!mQuickHistory) return;
         mQuickHistory = false;
+        sQuickHistory = false;
         animateHomeIcon(false);
         if (mHistoryFragment != null) mHistoryFragment.cancelDelete();
         mBinding.historyPanelContainer.setVisibility(View.GONE);
         mBinding.homeBtn.requestFocus();
+    }
+
+    /** 冷启动：历史常驻开启就直接停在快速历史；Activity 被重建则恢复上次的面板状态。 */
+    private void restoreQuickHistory() {
+        if (sQuickHistory) {
+            enterQuickHistory();
+            return;
+        }
+        if (sQuickHistoryBoot) return;
+        sQuickHistoryBoot = true;
+        if (Prefers.getBoolean(KEY_HISTORY_STICKY, false)) mBinding.getRoot().postDelayed(this::enterQuickHistory, 500);
     }
 
     /** 小房子里的两个图标上下互换：进历史时钟从下往上顶掉房子，回首页反过来。 */
@@ -263,8 +283,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     @Override
     public void onNavClick(NavMenuAdapter.NavItem item) {
         int action = item.getAction();
-        if (mQuickHistory && action == R.string.home_history_button) return;
-        if (mQuickHistory) exitQuickHistory();
+        // 快速历史里点菜单项照常跳页，返回时面板还在（不清 mQuickHistory）
         if (action == R.string.home_live) LiveActivity.start(this);
         else if (action == R.string.home_search) SearchActivity.startWithWall(this, mHeroPic);
         else if (action == R.string.home_history_button) HistoryActivity.start(this);
@@ -274,8 +293,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     /**
-     * 快速历史里的按键：上键逐层往回收（历史卡片 → 菜单行 → 小房子 → 回首页），
-     * 下键从菜单行进历史卡片；其余照旧。
+     * 快速历史里的按键：上键逐层往回收（历史卡片 → 查看详情 → 时钟 → 回首页），
+     * 顶部一律先落到快速历史图标，不走其它菜单项；下键按 时钟 → 查看详情 → 卡片 走。
      */
     private boolean handleQuickHistoryKey(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -283,25 +302,38 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
                 exitQuickHistory();
                 return true;
             }
+            if (mHistoryFragment != null && mHistoryFragment.handleKeyEvent(event)) return true;
+            if (mHistoryFragment != null && mHistoryFragment.isResumeFocused()) {
+                mBinding.homeBtn.requestFocus();
+                return true;
+            }
             if (focusInside(mBinding.navRecycler)) {
                 mBinding.homeBtn.requestFocus();
                 return true;
             }
-            if (mHistoryFragment != null && mHistoryFragment.isListFocused()) {
-                mBinding.navRecycler.requestFocus();
-                return true;
-            }
-            if (mHistoryFragment != null) {
-                mHistoryFragment.requestListFocus();
-                return true;
-            }
+            mBinding.homeBtn.requestFocus();
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focusInside(mBinding.navRecycler)) {
-            if (mHistoryFragment != null) mHistoryFragment.requestListFocus();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (mHistoryFragment != null && mHistoryFragment.handleKeyEvent(event)) return true;
+            if (focusInside(mBinding.navRecycler) || getCurrentFocus() == mBinding.homeBtn) {
+                if (mHistoryFragment == null || !mHistoryFragment.focusResume()) {
+                    if (mHistoryFragment != null) mHistoryFragment.requestListFocus();
+                }
+                return true;
+            }
             return true;
         }
         if (mHistoryFragment != null && mHistoryFragment.handleKeyEvent(event)) return true;
+        // 左右键在时钟和顶部菜单之间走，别掉到下面卡片行去
+        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && getCurrentFocus() == mBinding.homeBtn) {
+            focusNavAt(2);
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focusInside(mBinding.navRecycler)) {
+            mBinding.homeBtn.requestFocus();
+            return true;
+        }
         return (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && handleNavLoop(keyCode);
     }
 
