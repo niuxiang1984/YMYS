@@ -91,6 +91,12 @@ public final class SeasonCalendar {
         return show.tv && !show.ended;
     }
 
+    /** 电影（TMDB 上是 movie）；收藏页日历的「电影」节点就靠它撑起来。 */
+    public static boolean isMovie(String name) {
+        Show show = loadShows().get(name);
+        return show != null && !show.tv;
+    }
+
     /** 有日历数据的剧（至少有一天排期）。 */
     public static boolean hasCalendar(String name) {
         Show show = loadShows().get(name);

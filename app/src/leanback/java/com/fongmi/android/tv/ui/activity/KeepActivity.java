@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.activity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,6 +16,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -42,6 +44,8 @@ import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.ui.adapter.KeepAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.KeepAxisLayout;
+import com.fongmi.android.tv.ui.custom.KeepDotDrawable;
 import com.fongmi.android.tv.ui.dialog.SourceSearchDialog;
 import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
@@ -74,8 +78,11 @@ import java.util.Set;
 public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickListener {
 
     private static final int POSTER_CARD_DELAY = 600;
+    private static final String TAB_MOVIE = "movie";
     private static final String TAB_ENDED = "ended";
     private static final String TAB_SERIES = "series";
+    /** 红点所在项的文字放大倍数（261124 没有，用户指定要跟着放大一点）。 */
+    private static final float TAB_SCALE = 1.12f;
 
     private ActivityKeepBinding mBinding;
     private KeepAdapter mAdapter;
@@ -220,7 +227,10 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         focusFirstIfIdle();
     }
 
-    /** 顶部追剧日历：完结剧 / 追更 / 今天 / +1 / +2 / +3。 */
+    /**
+     * 顶部追剧日历，节点集合照搬 261124 的 I2()：有电影收藏才有「电影」、有已完结才有「完结剧」、
+     * 有在更才有「追更」，再加上今天与之后三天，最多 7 个位置；一类都没有的日子节点才置灰。
+     */
     private void buildDateBar() {
         // 重建会把正在聚焦的 tab 一起删掉，先记住它，重建后还回去（否则焦点掉到屏幕外）
         String focusedKey = null;
@@ -228,16 +238,21 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
             View child = mBinding.dateBar.getChildAt(i);
             if (child != null && child.hasFocus()) focusedKey = String.valueOf(child.getTag());
         }
+        mBinding.dateAxis.reset();
         mBinding.dateBar.removeAllViews();
+        boolean hasMovie = false;
         boolean hasEnded = false;
         boolean hasSeries = false;
         for (Keep keep : mAll) {
-            if (SeasonCalendar.isEnded(keep.getVodName())) hasEnded = true;
-            else if (SeasonCalendar.isSeries(keep.getVodName())) hasSeries = true;
+            String name = keep.getVodName();
+            if (SeasonCalendar.isMovie(name)) hasMovie = true;
+            else if (SeasonCalendar.isEnded(name)) hasEnded = true;
+            else if (SeasonCalendar.isSeries(name)) hasSeries = true;
         }
         List<Tab> tabs = new ArrayList<>();
-        tabs.add(new Tab(TAB_ENDED, "完结剧", hasEnded));
-        tabs.add(new Tab(TAB_SERIES, "追更", hasSeries));
+        if (hasMovie) tabs.add(new Tab(TAB_MOVIE, "电影", true));
+        if (hasEnded) tabs.add(new Tab(TAB_ENDED, "完结剧", true));
+        if (hasSeries) tabs.add(new Tab(TAB_SERIES, "追更", true));
         for (int i = 0; i < 4; i++) {
             String key = dateKey(i);
             String label = i == 0 ? "今天" : key.substring(5);
@@ -255,6 +270,10 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         }
     }
 
+    /**
+     * 一个日历节点：13sp 粗体文字 + 11dp 圆点（261124 是 7dp，用户要求大一半）。
+     * 文字框 15dp、点距文字 4dp，整项正好 30dp，线从圆点中线穿过。
+     */
     private void addTabView(Tab tab) {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.VERTICAL);
@@ -270,17 +289,19 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         TextView text = new TextView(this);
         text.setText(tab.label);
         text.setTextSize(13);
+        text.setTypeface(Typeface.DEFAULT_BOLD);
         text.setSingleLine(true);
         text.setIncludeFontPadding(false);
         text.setGravity(Gravity.CENTER);
         text.setShadowLayer(8f, 0f, 1f, 0xAA000000);
         item.addView(text, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(18)));
+                ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(15)));
 
         View dot = new View(this);
-        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(ResUtil.dp2px(7), ResUtil.dp2px(7));
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(ResUtil.dp2px(11), ResUtil.dp2px(11));
         dotLp.topMargin = ResUtil.dp2px(4);
         dot.setLayoutParams(dotLp);
+        dot.setBackground(new KeepDotDrawable());
         item.addView(dot);
 
         if (tab.enabled) {
@@ -301,8 +322,13 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         return key != null && key.equals(mSelectedTab);
     }
 
-    /** 红点跟着选中项走，文字亮度跟着焦点/禁用走（对齐 261124 的 C2 三态）。 */
+    /**
+     * 文字三态亮度 + 圆点四态（照 261124 的 C2 / eq3）：禁用置灰并打斜杠、焦点实心红点、
+     * 选中未聚焦红环、其余空心白圈；红点落在哪一项，那一项文字放大到 1.12 倍。
+     */
     private void refreshTabStyles() {
+        int focusedIndex = -1;
+        int selectedIndex = -1;
         for (int i = 0; i < mBinding.dateBar.getChildCount(); i++) {
             View child = mBinding.dateBar.getChildAt(i);
             if (!(child instanceof LinearLayout item) || item.getChildCount() < 2) continue;
@@ -317,15 +343,33 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
             else if (focused || selected) color = 0xFFFFFFFF;
             else color = 0xB3FFFFFF;
             text.setTextColor(color);
-            dot.setBackgroundResource(selected ? R.drawable.shape_keep_dot_active : R.drawable.shape_keep_dot_ring);
-            dot.setAlpha(enabled ? 1f : 0.5f);
+            text.setTypeface(Typeface.DEFAULT_BOLD);
+            float scale = selected ? TAB_SCALE : 1f;
+            if (text.getScaleX() != scale) {
+                text.animate().scaleX(scale).scaleY(scale)
+                        .setDuration(150).setInterpolator(new DecelerateInterpolator()).start();
+            }
+            int state;
+            if (!enabled) state = KeepDotDrawable.DISABLED;
+            else if (focused) state = KeepDotDrawable.FOCUSED;
+            else if (selected) state = KeepDotDrawable.SELECTED;
+            else state = KeepDotDrawable.IDLE;
+            Drawable background = dot.getBackground();
+            if (background instanceof KeepDotDrawable drawable) drawable.setState(state);
+            dot.setAlpha(1f);
+            if (focused) focusedIndex = i;
+            else if (selected) selectedIndex = i;
         }
+        final int target = focusedIndex >= 0 ? focusedIndex : selectedIndex;
+        // 节点刚重建时还没量到宽度，等一帧再落红点，否则线会画在 0 处
+        mBinding.dateAxis.post(() -> mBinding.dateAxis.setFocusIndex(target));
     }
 
     private void applyTab(String key) {
         mSelectedTab = key;
         List<Keep> items;
-        if (TAB_ENDED.equals(key)) items = filterByState(true);
+        if (TAB_MOVIE.equals(key)) items = filterMovies();
+        else if (TAB_ENDED.equals(key)) items = filterByState(true);
         else if (TAB_SERIES.equals(key)) items = filterByState(false);
         else items = filterByDate(key);
         mAdapter.setItems(items);
@@ -353,13 +397,23 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mBinding.heroMetaText.setText(buildMeta(mAdapter.getItem(position), mHeroInfo));
     }
 
-    /** 完结剧（ended=true）/ 追更（还在更新）两个入口的筛选。 */
+    /** 完结剧（ended=true，电影另起「电影」节点所以这里排掉）/ 追更（还在更新）两个入口的筛选。 */
     private List<Keep> filterByState(boolean ended) {
         List<Keep> items = new ArrayList<>();
         for (Keep keep : mAll) {
-            boolean value = ended ? SeasonCalendar.isEnded(keep.getVodName()) : SeasonCalendar.isSeries(keep.getVodName());
+            String name = keep.getVodName();
+            boolean value = ended
+                    ? SeasonCalendar.isEnded(name) && !SeasonCalendar.isMovie(name)
+                    : SeasonCalendar.isSeries(name);
             if (value) items.add(keep);
         }
+        return items;
+    }
+
+    /** 「电影」入口：TMDB 上不是 tv 的收藏（261124 的 c0 同一含义）。 */
+    private List<Keep> filterMovies() {
+        List<Keep> items = new ArrayList<>();
+        for (Keep keep : mAll) if (SeasonCalendar.isMovie(keep.getVodName())) items.add(keep);
         return items;
     }
 

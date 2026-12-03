@@ -40,44 +40,46 @@
         android:layout_height="match_parent"
         android:background="@drawable/bg_hero_mask_v" />
 
-    <!-- 追剧日历：一条贯穿细线 + 每个节点一枚小圆点，圆点由代码填进 LinearLayout -->
+    <!--
+        追剧日历（对齐 261124 的 eg1）：贯穿线 + 聚焦段红线由 KeepAxisLayout 自绘，
+        节点（文字 + 11dp 圆点）由代码填进 LinearLayout。
+    -->
     <FrameLayout
         android:id="@+id/dateBarWrap"
         android:layout_width="match_parent"
-        android:layout_height="34dp"
+        android:layout_height="30dp"
         android:layout_gravity="top"
-        android:layout_marginTop="22dp"
+        android:layout_marginTop="24dp"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:paddingStart="24dp"
         android:paddingEnd="24dp">
 
-        <View
-            android:id="@+id/dateBarLine"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_gravity="bottom"
-            android:layout_marginBottom="8dp"
-            android:background="#26FFFFFF" />
-
         <HorizontalScrollView
             android:id="@+id/dateScroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:focusable="false"
             android:overScrollMode="never"
             android:scrollbars="none">
 
-            <LinearLayout
-                android:id="@+id/dateBar"
+            <com.fongmi.android.tv.ui.custom.KeepAxisLayout
+                android:id="@+id/dateAxis"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
+                android:layout_height="match_parent">
+
+                <LinearLayout
+                    android:id="@+id/dateBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="top"
+                    android:orientation="horizontal" />
+
+            </com.fongmi.android.tv.ui.custom.KeepAxisLayout>
 
         </HorizontalScrollView>
 
