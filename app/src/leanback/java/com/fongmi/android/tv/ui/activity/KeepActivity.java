@@ -622,7 +622,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 chip.setTextColor(0xFF101014);
             } else {
                 boolean current = keep != null && TextUtils.equals(keep.getSiteName(), mHeroSiteName);
-                chip.setBackgroundResource(R.drawable.bg_remark_capsule);
+                chip.setBackgroundResource(R.drawable.bg_keep_site_chip);
                 chip.setTextColor(current ? 0xFFFFFFFF : 0xB3FFFFFF);
             }
         }

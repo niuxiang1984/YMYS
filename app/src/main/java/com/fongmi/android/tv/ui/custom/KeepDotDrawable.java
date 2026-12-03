@@ -60,21 +60,25 @@ public class KeepDotDrawable extends Drawable {
             paint.setColor(COLOR_ACTIVE);
             canvas.drawCircle(cx, cy, radius, paint);
         } else if (state == SELECTED) {
-            // 选中未聚焦：同色实心环，不再半透明
+            // 选中未聚焦：粗一点的红圈，圈里是空的
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(2)));
             paint.setColor(COLOR_ACTIVE);
-            canvas.drawCircle(cx, cy, radius - ResUtil.dp2px(1), paint);
-        } else {
+            canvas.drawCircle(cx, cy, radius - paint.getStrokeWidth() / 2f, paint);
+        } else if (state == DISABLED) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(1)));
             paint.setColor(COLOR_IDLE);
             canvas.drawCircle(cx, cy, radius - paint.getStrokeWidth() / 2f, paint);
-            if (state == DISABLED) {
-                paint.setColor(0x80FFFFFF);
-                float offset = radius * 0.7f;
-                canvas.drawLine(cx - offset, cy + offset, cx + offset, cy - offset, paint);
-            }
+            paint.setColor(0x80FFFFFF);
+            float offset = radius * 0.7f;
+            canvas.drawLine(cx - offset, cy + offset, cx + offset, cy - offset, paint);
+        } else {
+            // 常态：细一点的红圈，同样只有圈、圈里不填任何颜色
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(1)));
+            paint.setColor(COLOR_ACTIVE);
+            canvas.drawCircle(cx, cy, radius - paint.getStrokeWidth() / 2f, paint);
         }
     }
 

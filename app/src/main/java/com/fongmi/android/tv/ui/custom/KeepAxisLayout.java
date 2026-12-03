@@ -37,8 +37,8 @@ public class KeepAxisLayout extends FrameLayout {
     private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 线粗：261124 是 2dp，这里按用户要求比原来 1dp 的细线粗一点。 */
     private final float stroke = ResUtil.dp2px(2);
-    /** 线在圆点边缘断开，间隙 = 半颗圆点 + 线粗。 */
-    private final float gap = stroke + ResUtil.dp2px(11) / 2f;
+    /** 线在圆点边缘断开：圆点半径 + 线粗 + 1dp 余量，保证线一点也进不到圈里。 */
+    private final float gap = stroke + ResUtil.dp2px(11) / 2f + ResUtil.dp2px(1);
     /** 红线向两侧延伸的长度（261124 的 32dp）。 */
     private final float halfSpan = ResUtil.dp2px(32);
 

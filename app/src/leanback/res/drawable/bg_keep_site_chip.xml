@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 收藏页站点胶囊常态：与首页分类行同款药丸形（radius 28dp 会被高度裁成半圆端头） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#46000000" />
+    <corners android:radius="28dp" />
+</shape>
