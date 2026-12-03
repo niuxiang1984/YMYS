@@ -385,6 +385,7 @@ private boolean runtimeSourceOnly;
     private static final String EXTRA_RESUME_HISTORY_KEY = "resume_history_key";
     private static final String EXTRA_TMDB_VOD_CACHE_KEY = "tmdb_vod_cache_key";
     private static final String EXTRA_DETAIL_RUNTIME_MODE = "detail_runtime_mode";
+    private static final String EXTRA_FROM_DETAIL_FULL = "from_detail_full";
     private static final String EXTRA_IMMERSIVE_AUDIO_CACHE_KEY = "immersive_audio_cache_key";
     private static final String EXTRA_SEARCH_KEYWORD = "search_keyword";
     private static final java.util.concurrent.ConcurrentHashMap<String, AudioPlaybackResolver.Resolved> IMMERSIVE_AUDIO_LAUNCHES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -520,11 +521,27 @@ private boolean runtimeSourceOnly;
         invalidateAutoDanmaku();
         mPendingPlayer = null;
         super.startPlayer(key, result, useParse, timeout, metadata, startPositionMs);
+        enterDetailFullOnce();
+    }
+
+    /** 从详情页点播放/集数进来的：起播后直接铺满全屏，不再停在播放器内的详情侧栏。 */
+    private void enterDetailFullOnce() {
+        if (mDetailFullApplied) return;
+        if (!getIntent().getBooleanExtra(EXTRA_FROM_DETAIL_FULL, false)) return;
+        mDetailFullApplied = true;
+        App.post(() -> {
+            try {
+                if (isFinishing() || isDestroyed()) return;
+                if (!isFullscreen()) enterFullscreen();
+            } catch (Throwable t) {
+            }
+        }, 300);
     }
     private History mHistory;
     private OriginHistoryPlayback mOrigin;
     private boolean mOriginFallbackPending;
     private boolean fullscreen;
+    private boolean mDetailFullApplied;
     private boolean initAuto;
     private boolean autoMode;
     private boolean revealManualSearch;
@@ -1047,6 +1064,30 @@ private boolean runtimeSourceOnly;
             intent.putExtra(EXTRA_RESUME_HISTORY_KEY, HistoryResumePayload.encode(resumeHistory));
         }
         putIntentPlaybackSelection(intent, playFlag, playFlagKey, playEpisodeName, playEpisodeUrl);
+        activity.startActivity(intent);
+    }
+
+    /**
+     * 261124 的详情页点播放/集数：直接起全屏播放，不再在播放器里重复一遍详情侧栏。
+     * 与 startDirect 的区别只是把 detail 运行模式钉成 DIRECT。
+     */
+    public static void startDirectFull(Activity activity, String key, String id, String name, String pic, String mark,
+                                       String playFlag, String playEpisodeName, String playEpisodeUrl) {
+        if (AudioActivity.startSite(activity, key, id, name, pic, mark)) return;
+        Intent intent = new Intent(activity, VideoActivity.class);
+        intent.putExtra("detail_mode", Setting.DETAIL_OPEN_DIRECT);
+        intent.putExtra(EXTRA_DETAIL_RUNTIME_MODE, Setting.DETAIL_OPEN_DIRECT);
+        intent.putExtra(EXTRA_FROM_DETAIL_FULL, true);
+        intent.putExtra("scan", false);
+        intent.putExtra("collect", false);
+        intent.putExtra("cast", false);
+        intent.putExtra("mark", mark);
+        intent.putExtra("name", name);
+        intent.putExtra("pic", pic);
+        intent.putExtra("key", key);
+        intent.putExtra("id", id);
+        intent.putExtra(EXTRA_RESUME_FROM_HISTORY, false);
+        putIntentPlaybackSelection(intent, playFlag, "", playEpisodeName, playEpisodeUrl);
         activity.startActivity(intent);
     }
 
@@ -7073,6 +7114,7 @@ private boolean runtimeSourceOnly;
                 setAdFeedbackVisible(); // 播放地址确定后按格式刷新"有广告"按钮
                 if (!mShortDramaQueueSessionActive) beginShortDramaQueue();
                 updateVideoCover();
+                enterDetailFullOnce();
                 break;
             case Player.STATE_ENDED:
                 if (mShortDramaQueue.shouldSuppressLegacyAutoAdvance()) {
@@ -9709,7 +9751,8 @@ private boolean runtimeSourceOnly;
             cancelKeySeek();
             hideCenter();
         } else if (isFullscreen()) {
-            exitFullscreen();
+            if (getIntent().getBooleanExtra(EXTRA_FROM_DETAIL_FULL, false)) finishVideoPlayback();
+            else exitFullscreen();
         } else {
             finishVideoPlayback();
         }

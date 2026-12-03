@@ -1304,7 +1304,7 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
     public void onItemClick(Vod item) {
         if (item.isAction()) com.fongmi.android.tv.content.ActionCardHelper.handleAction(this, getHome().getKey(), item.getAction());
         else if (getHome().isIndex()) CollectActivity.start(this, item.getName());
-        else VideoActivity.start(this, getHome().getKey(), item.getId(), item.getName(), item.getPic());
+        else DetailActivity.start(this, getHome().getKey(), item.getId(), item.getName(), item.getPic(), null);
     }
 
     @Override

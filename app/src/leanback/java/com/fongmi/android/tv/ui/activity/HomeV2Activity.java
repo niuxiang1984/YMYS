@@ -1058,7 +1058,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         }
         // 站点 key 与 id 照 261124 取（当前首页站点 + vod.id），备注一并带过去给详情页顶部
         String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
-        VideoActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
+        DetailActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
     }
 
     @Override
@@ -1105,7 +1105,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         // 结果是其它站点的条目，key/id 取它自己的，别用当前首页站点
         String key = TextUtils.isEmpty(item.getSiteKey()) ? homeKey() : item.getSiteKey();
         String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
-        VideoActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
+        DetailActivity.start(this, key, id, item.getName(), item.getPic(), item.getRemarks());
     }
 
     @Override

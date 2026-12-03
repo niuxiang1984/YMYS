@@ -729,14 +729,14 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         Config config = Config.find(item.getCid());
         if (config == null) CollectActivity.start(this, item.getVodName());
         else if (item.getCid() != VodConfig.getCid()) loadConfig(config, item);
-        else VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+        else DetailActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic(), null);
     }
 
     private void loadConfig(Config config, Keep item) {
         VodConfig.load(config, new Callback() {
             @Override
             public void success() {
-                VideoActivity.start(getActivity(), item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+                DetailActivity.start(getActivity(), item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic(), null);
             }
 
             @Override
@@ -839,7 +839,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 if (mSourceDialog != null) mSourceDialog.dismiss();
                 String key = TextUtils.isEmpty(item.getSiteKey()) ? VodConfig.get().getHome().getKey() : item.getSiteKey();
                 String id = TextUtils.isEmpty(item.getId()) ? item.getName() : item.getId();
-                VideoActivity.start(KeepActivity.this, key, id, item.getName(), item.getPic(), item.getRemarks());
+                DetailActivity.start(KeepActivity.this, key, id, item.getName(), item.getPic(), item.getRemarks());
             }
 
             @Override
