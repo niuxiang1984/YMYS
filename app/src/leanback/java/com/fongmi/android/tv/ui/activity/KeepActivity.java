@@ -298,8 +298,8 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(15)));
 
         View dot = new View(this);
-        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(ResUtil.dp2px(11), ResUtil.dp2px(11));
-        dotLp.topMargin = ResUtil.dp2px(4);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(ResUtil.dp2px(13), ResUtil.dp2px(13));
+        dotLp.topMargin = ResUtil.dp2px(3);
         dot.setLayoutParams(dotLp);
         dot.setBackground(new KeepDotDrawable());
         item.addView(dot);

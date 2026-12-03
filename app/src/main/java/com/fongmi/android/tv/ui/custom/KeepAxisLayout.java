@@ -29,15 +29,18 @@ import com.fongmi.android.tv.utils.ResUtil;
 public class KeepAxisLayout extends FrameLayout {
 
     private static final int COLOR_TRACK = 0x26FFFFFF;
-    private static final int COLOR_ACTIVE = 0xFFF04438;
+    /** 与 KeepDotDrawable 的 COLOR_ACTIVE 保持同一个值：线的中心色＝点的颜色。 */
+    private static final int COLOR_ACTIVE = 0xFFFFFFFF;
     private static final long DURATION = 150L;
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** 外发光：比主线粗几倍、更透，压在主线下层，看着像一条亮线在发光。 */
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 线粗：261124 是 2dp，这里按用户要求比原来 1dp 的细线粗一点。 */
     private final float stroke = ResUtil.dp2px(2);
     /** 线在圆点边缘断开，间隙 = 半颗圆点 + 线粗。 */
-    private final float gap = stroke + ResUtil.dp2px(11) / 2f;
+    private final float gap = stroke + ResUtil.dp2px(13) / 2f;
     /** 红线向两侧延伸的长度（261124 的 32dp）。 */
     private final float halfSpan = ResUtil.dp2px(32);
 
@@ -62,6 +65,9 @@ public class KeepAxisLayout extends FrameLayout {
         activePaint.setStyle(Paint.Style.STROKE);
         activePaint.setStrokeWidth(stroke);
         activePaint.setStrokeCap(Paint.Cap.ROUND);
+        glowPaint.setStyle(Paint.Style.STROKE);
+        glowPaint.setStrokeWidth(stroke * 3.4f);
+        glowPaint.setStrokeCap(Paint.Cap.ROUND);
         setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
@@ -168,21 +174,31 @@ public class KeepAxisLayout extends FrameLayout {
         float start = Math.max(dot - halfSpan, center(0));
         float end = Math.min(dot + halfSpan, center(count - 1));
         if (end - start <= 1f) return;
+        glowPaint.setShader(new LinearGradient(start, y, end, y,
+                new int[]{0x00FFFFFF, 0x73FFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        strokeActive(canvas, y, start, end, dot, glowPaint);
+        glowPaint.setShader(null);
         activePaint.setShader(new LinearGradient(start, y, end, y,
                 new int[]{COLOR_ACTIVE & 0xFFFFFF, COLOR_ACTIVE, COLOR_ACTIVE & 0xFFFFFF},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        strokeActive(canvas, y, start, end, dot, activePaint);
+        activePaint.setShader(null);
+    }
+
+    /** 从 start 画到 end，遇到节点圆点就断开，跳过圆点周围那一段间隙。 */
+    private void strokeActive(Canvas canvas, float y, float start, float end, float dot, Paint paint) {
         float cursor = start;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < track.getChildCount(); i++) {
             float c = center(i);
             if (Math.abs(c - dot) < gap) continue;
             float left = c - gap;
             float right = c + gap;
             if (right <= cursor) continue;
             if (left >= end) break;
-            if (left > cursor) canvas.drawLine(cursor, y, Math.min(left, end), y, activePaint);
+            if (left > cursor) canvas.drawLine(cursor, y, Math.min(left, end), y, paint);
             cursor = Math.max(cursor, right);
         }
-        if (cursor < end) canvas.drawLine(cursor, y, end, y, activePaint);
-        activePaint.setShader(null);
+        if (cursor < end) canvas.drawLine(cursor, y, end, y, paint);
     }
 }
