@@ -212,13 +212,13 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             });
         }
 
-        /** 261124：整卡（海报 + 卡名）一起放大，pivot 取卡片底边，放大只向上生长。 */
+        /** 261124：整卡（海报 + 卡名）以卡片中心为 pivot 四面放大。 */
         private void animateScale(android.view.View view, boolean focused) {
             float want = focused ? 1.08f : 1f;
             if (view.getScaleX() == want && view.getScaleY() == want) return;
             if (view.getWidth() > 0 && view.getHeight() > 0) {
                 view.setPivotX(view.getWidth() / 2f);
-                view.setPivotY(view.getHeight());
+                view.setPivotY(view.getHeight() / 2f);
             }
             view.animate().cancel();
             view.animate()

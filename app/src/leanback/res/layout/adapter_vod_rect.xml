@@ -11,7 +11,7 @@
     <FrameLayout
         android:id="@+id/thumb"
         android:layout_width="match_parent"
-        android:layout_height="80dp"
+        android:layout_height="174.5dp"
         android:duplicateParentState="true"
         android:foreground="@drawable/selector_vod">
 

@@ -395,13 +395,12 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void animateCard(View view, boolean selected) {
-        // 261124：整卡（海报 + 卡名）一起放大，但 pivot 取卡片底边，
-        // 放大只向上/向两侧生长：卡名跟着变大，底边和屏幕留白保持不动。
+        // 261124：整卡（海报 + 卡名）以卡片中心为 pivot 四面放大，卡名跟着一起变大。
         float want = selected ? CARD_SCALE : 1f;
         if (view.getScaleX() == want && view.getScaleY() == want) return;
         if (view.getWidth() > 0 && view.getHeight() > 0) {
             view.setPivotX(view.getWidth() / 2f);
-            view.setPivotY(view.getHeight());
+            view.setPivotY(view.getHeight() / 2f);
         }
         view.animate().cancel();
         view.animate()
@@ -430,11 +429,13 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
 
     private void setRecycler() {
         Style style = Style.rect();
-        int imageHeight = ResUtil.dp2px(180);
-        int cardWidth = ResUtil.dp2px(120);
+        // 261124 实测卡图 233×349px（116.5×174.5dp），布局里写的 120×180dp 是虚值，按实测取
+        float density = getResources().getDisplayMetrics().density;
+        int cardWidth = Math.round(116.5f * density);
+        int imageHeight = Math.round(174.5f * density);
         mAdapter = new ArrayObjectAdapter(new VodPresenter(this, style, new int[]{cardWidth, imageHeight}, true));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter));
-        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(12));
+        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(16));
         mBinding.recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
@@ -453,7 +454,7 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             }
         });
         // 261124：分类行是 26dp 高的小胶囊，间距比卡片行紧
-        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(8));
+        mBinding.typeRecycler.setHorizontalSpacing(ResUtil.dp2px(12));
         mBinding.typeRecycler.setRowHeight(ResUtil.dp2px(26));
         mBinding.typeRecycler.setAdapter(mTypeAdapter = new TypeAdapter(this));
         mTypeAdapter.attach(mBinding.typeRecycler);
