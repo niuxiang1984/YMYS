@@ -60,9 +60,9 @@ public class KeepDotDrawable extends Drawable {
             paint.setColor(COLOR_ACTIVE);
             canvas.drawCircle(cx, cy, radius, paint);
         } else if (state == SELECTED) {
-            // 选中未聚焦：粗一点的红圈，圈里是空的
+            // 从聚焦态退下来的那一点：红圈更厚，中间的空洞留小一点
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(2)));
+            paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(3)));
             paint.setColor(COLOR_ACTIVE);
             canvas.drawCircle(cx, cy, radius - paint.getStrokeWidth() / 2f, paint);
         } else if (state == DISABLED) {
@@ -74,10 +74,10 @@ public class KeepDotDrawable extends Drawable {
             float offset = radius * 0.7f;
             canvas.drawLine(cx - offset, cy + offset, cx + offset, cy - offset, paint);
         } else {
-            // 常态：细一点的红圈，同样只有圈、圈里不填任何颜色
+            // 其余点：与 261124 一样的细白圈
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1f, ResUtil.dp2px(1)));
-            paint.setColor(COLOR_ACTIVE);
+            paint.setColor(COLOR_IDLE);
             canvas.drawCircle(cx, cy, radius - paint.getStrokeWidth() / 2f, paint);
         }
     }

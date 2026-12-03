@@ -22,16 +22,17 @@ import com.fongmi.android.tv.utils.ResUtil;
  * <p>底下那条贯穿全行的细线、以及当前节点处向两侧淡出的红线，都由这里自绘，节点本身只是普通的
  * TextView + 圆点；这样线不会被节点分割成一段一段，圆点周围也留得出间隙。
  *
- * <p>红线画法照搬 261124：以当前节点中心为原点，左右各 32dp 为渐变范围，
- * 颜色从透明 → 主题红 → 透明（端点 alpha=0，所以看着是"两头淡出的一小段"），
- * 切换节点时这段红线用 150ms 减速插值从旧点滑到新点。
+ * <p>红线：以当前节点中心为原点，左右各 32dp 为渐变范围，颜色从透明 → 主题红 → 透明，
+ * 红点（或红圈）本身那一段不画，所以看起来就是"点左右两小段"。换节点时这两段从点心里
+ * 往外长出来（180ms 减速），而不是整段平移。
  */
 public class KeepAxisLayout extends FrameLayout {
 
     private static final int COLOR_TRACK = 0x26FFFFFF;
     /** 与 KeepDotDrawable 的 COLOR_ACTIVE 保持同一个值：线的中心色＝点的颜色，纯红不透明。 */
     private static final int COLOR_ACTIVE = 0xFFF04438;
-    private static final long DURATION = 150L;
+    /** 红线从点往两边长出来的时长。 */
+    private static final long DURATION = 180L;
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint activePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -39,14 +40,14 @@ public class KeepAxisLayout extends FrameLayout {
     private final float stroke = ResUtil.dp2px(2);
     /** 线在圆点边缘断开：圆点半径 + 线粗 + 1dp 余量，保证线一点也进不到圈里。 */
     private final float gap = stroke + ResUtil.dp2px(11) / 2f + ResUtil.dp2px(1);
-    /** 红线向两侧延伸的长度（261124 的 32dp）。 */
-    private final float halfSpan = ResUtil.dp2px(32);
+    /** 红线向两侧延伸的长度：比 261124 的 32dp 长一点，羽化拉长后中段才能铺满纯红。 */
+    private final float halfSpan = ResUtil.dp2px(40);
 
     private LinearLayout track;
     private int index = -1;
     private ValueAnimator animator;
-    private boolean animating;
-    private float curX;
+    /** 红线长度进度：0 = 还缩在点里，1 = 左右各 32dp 全展开。 */
+    private float progress = 1f;
 
     public KeepAxisLayout(Context context) {
         this(context, null);
@@ -84,10 +85,11 @@ public class KeepAxisLayout extends FrameLayout {
     public void reset() {
         stop();
         index = -1;
+        progress = 0f;
         invalidate();
     }
 
-    /** 当前红点所在节点；-1 表示不画红线。 */
+    /** 当前红点所在节点；-1 表示不画红线。切节点时红线从新点往两边长出来。 */
     public void setFocusIndex(int value) {
         if (track == null) return;
         if (value < 0 || value >= track.getChildCount()) value = -1;
@@ -95,32 +97,35 @@ public class KeepAxisLayout extends FrameLayout {
             invalidate();
             return;
         }
-        int previous = index;
         index = value;
         stop();
-        if (value < 0 || previous < 0 || track.getChildAt(previous).getWidth() == 0) {
+        if (value < 0) {
+            progress = 0f;
             invalidate();
             return;
         }
-        final float from = center(previous);
-        final float to = center(value);
+        if (track.getChildAt(value).getWidth() == 0) {
+            // 还没量到宽度，等布局完成后由下一次 setFocusIndex 走动画
+            progress = 1f;
+            invalidate();
+            return;
+        }
+        progress = 0f;
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(DURATION);
         animator.setInterpolator(new DecelerateInterpolator());
         animator.addUpdateListener(animation -> {
-            animating = true;
-            curX = from + (to - from) * (float) animation.getAnimatedValue();
+            progress = (float) animation.getAnimatedValue();
             invalidate();
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                animating = false;
+                animator = null;
+                progress = 1f;
                 invalidate();
             }
         });
-        animating = true;
-        curX = from;
         animator.start();
     }
 
@@ -129,7 +134,6 @@ public class KeepAxisLayout extends FrameLayout {
             animator.cancel();
             animator = null;
         }
-        animating = false;
     }
 
     private float center(int position) {
@@ -165,23 +169,26 @@ public class KeepAxisLayout extends FrameLayout {
             if (x2 > x1) canvas.drawRect(x1, top, x2, bottom, trackPaint);
         }
         if (index < 0 || index >= count) return;
-        float dot = animating ? curX : center(index);
-        float start = Math.max(dot - halfSpan, center(0));
-        float end = Math.min(dot + halfSpan, center(count - 1));
+        final float dot = center(index);
+        final float span = halfSpan * Math.max(0f, Math.min(1f, progress));
+        float start = Math.max(dot - span, center(0));
+        float end = Math.min(dot + span, center(count - 1));
         if (end - start <= 1f) return;
         activePaint.setShader(new LinearGradient(start, y, end, y,
-                new int[]{COLOR_ACTIVE & 0xFFFFFF, COLOR_ACTIVE, COLOR_ACTIVE & 0xFFFFFF},
-                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        strokeActive(canvas, y, start, end, dot, activePaint);
+                new int[]{COLOR_ACTIVE & 0x00FFFFFF, COLOR_ACTIVE, COLOR_ACTIVE, COLOR_ACTIVE & 0x00FFFFFF},
+                new float[]{0f, 0.28f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+        strokeActive(canvas, y, start, end, activePaint);
         activePaint.setShader(null);
     }
 
-    /** 从 start 画到 end，遇到节点圆点就断开，跳过圆点周围那一段间隙。 */
-    private void strokeActive(Canvas canvas, float y, float start, float end, float dot, Paint paint) {
+    /**
+     * 从 start 画到 end，每遇到一个圆点就在它两侧各挖掉 gap，于是红线被断成一段一段：
+     * 红点自己那一截不画，两侧各留一小段往外淡出。
+     */
+    private void strokeActive(Canvas canvas, float y, float start, float end, Paint paint) {
         float cursor = start;
         for (int i = 0; i < track.getChildCount(); i++) {
             float c = center(i);
-            if (Math.abs(c - dot) < gap) continue;
             float left = c - gap;
             float right = c + gap;
             if (right <= cursor) continue;
