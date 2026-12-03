@@ -126,9 +126,9 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         }
 
         private void animateFocus(boolean focused) {
-            // 261124：聚焦只放大海报区（焦框也只包海报），卡名尺寸和位置恒定，
-            // 否则整卡缩放会把卡名一起推到底边、贴着屏幕下沿。
-            View target = binding.imageWrapper;
+            // 261124：整卡（海报 + 卡名）一起放大，pivot 取卡片底边。
+            // 放大只向上生长，卡名跟着变大，底边和屏幕留白不会变。
+            View target = itemView;
             if (target.getWidth() > 0 && target.getHeight() > 0) {
                 target.setPivotX(target.getWidth() / 2f);
                 target.setPivotY(target.getHeight());

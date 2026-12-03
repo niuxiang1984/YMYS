@@ -125,7 +125,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="22dp"
+                android:layout_marginBottom="14dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:orientation="vertical"
@@ -207,7 +207,7 @@
                 android:id="@+id/keepSiteRow"
                 android:layout_width="match_parent"
                 android:layout_height="28dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="27dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:focusable="false"

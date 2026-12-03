@@ -137,11 +137,11 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         }
 
         /**
-         * 只放大海报区（焦框也只包海报），卡名尺寸和位置恒定。
-         * pivot 取海报底边：向上生长，卡名不会被整体缩放推到屏幕下沿。
+         * 261124：整卡（海报 + 卡名）一起放大，pivot 取卡片底边。
+         * 放大只向上生长，卡名跟着变大，底边和屏幕留白不会变。
          */
         private void animateFocus(boolean focused) {
-            View target = binding.imageWrapper;
+            View target = itemView;
             if (target.getWidth() > 0 && target.getHeight() > 0) {
                 target.setPivotX(target.getWidth() / 2f);
                 target.setPivotY(target.getHeight());
