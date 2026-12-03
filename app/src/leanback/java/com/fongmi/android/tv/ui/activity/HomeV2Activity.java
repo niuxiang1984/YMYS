@@ -1026,6 +1026,8 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
             v.setTmdbMatched(true);
             String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());
             if (!TextUtils.isEmpty(cardPoster)) v.setPic(cardPoster);
+            // 小卡片正显示时立即换成这张候选海报，跟大海报一起换（261124 同款：竖海报恒等于当前 TMDB 候选）
+            if (!TextUtils.isEmpty(cardPoster) && mBinding.posterCard.getVisibility() == View.VISIBLE) showPosterCard(v, cardPoster);
             int cardIndex = mAdapter.indexOf(v);
             if (cardIndex >= 0) mAdapter.notifyItemRangeChanged(cardIndex, 1);
             mHeroKey = v.getName() + "|" + v.getId();

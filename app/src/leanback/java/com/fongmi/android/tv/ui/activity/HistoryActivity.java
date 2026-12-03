@@ -448,6 +448,9 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
             // 选完候选先把这张横版剧照铺上，detail（logo/简介/评分）回来再整体刷新
             String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
             if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
+            // 小卡片正显示时立即换成候选的竖版海报，跟大海报一起换
+            String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());
+            if (!TextUtils.isEmpty(cardPoster) && mBinding.posterCard.getVisibility() == View.VISIBLE) showPosterCard(item, cardPoster);
             mResolver.resolve(tmdb, item.getVodName(), info -> {
                 if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
                 applyHero(item, info);
