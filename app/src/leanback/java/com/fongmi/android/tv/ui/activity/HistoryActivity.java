@@ -10,9 +10,11 @@ import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 
@@ -233,6 +235,7 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
             showHeroName(item);
         } else {
             mBinding.heroNameText.setVisibility(View.GONE);
+            applyHeroLogoHeight();
             mBinding.heroLogoImg.setVisibility(View.VISIBLE);
             com.bumptech.glide.Glide.with(this).load(info.logo).dontAnimate()
                     .override(com.bumptech.glide.request.target.Target.SIZE_ORIGINAL, com.bumptech.glide.request.target.Target.SIZE_ORIGINAL)
@@ -250,6 +253,19 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         com.bumptech.glide.Glide.with(this).clear(mBinding.heroLogoImg);
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
+    }
+
+    /** 与首页同一套口径：logo 高按屏高 22%、宽封顶 min(540dp, 屏宽 32%)。 */
+    private void applyHeroLogoHeight() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int height = Math.round(dm.heightPixels * 0.22f);
+        int maxWidth = Math.min(ResUtil.dp2px(540), Math.round(dm.widthPixels * 0.32f));
+        ViewGroup.LayoutParams params = mBinding.heroLogoImg.getLayoutParams();
+        mBinding.heroLogoImg.setMaxWidth(maxWidth);
+        if (params.height == height && params.width == ViewGroup.LayoutParams.WRAP_CONTENT) return;
+        params.height = height;
+        params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        mBinding.heroLogoImg.setLayoutParams(params);
     }
 
     private void showPosterCard(History item, String tmdbPoster) {

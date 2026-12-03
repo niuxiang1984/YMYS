@@ -123,11 +123,11 @@
                 <ImageView
                     android:id="@+id/heroLogoImg"
                     android:layout_width="wrap_content"
-                    android:layout_height="72dp"
+                    android:layout_height="130dp"
                     android:adjustViewBounds="true"
                     android:contentDescription="@null"
                     android:maxWidth="720dp"
-                    android:scaleType="fitStart"
+                    android:scaleType="fitEnd"
                     android:visibility="gone" />
 
                 <com.google.android.material.textview.MaterialTextView
@@ -178,7 +178,7 @@
                 android:id="@+id/resumeRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="22dp"
+                android:layout_marginBottom="4dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:gravity="center_vertical"

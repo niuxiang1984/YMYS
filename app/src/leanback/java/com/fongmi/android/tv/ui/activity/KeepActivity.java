@@ -42,10 +42,12 @@ import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.ui.adapter.KeepAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.dialog.SourceSearchDialog;
+import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SeasonCalendar;
+import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -812,6 +814,9 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
                 case KeyEvent.KEYCODE_DPAD_DOWN:
                     if (isInDateBar() || isInSiteRow()) {
                         if (focusCardRow()) return true;
+                    } else if (isInCardRow()) {
+                        // 与首页/历史同口径：卡片行按下键弹 TMDB 手动匹配，选中后重取 hero
+                        if (openTmdbMatch()) return true;
                     }
                     break;
                 default:
@@ -842,6 +847,30 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
             View child = mBinding.keepRecycler.getChildAt(0);
             if (child != null) child.requestFocus();
         });
+        return true;
+    }
+
+    /** 卡片行按下键：与首页一致，弹 TMDB 手动匹配弹窗，选中候选用它重取 hero。 */
+    private boolean openTmdbMatch() {
+        int position = mHeroPosition;
+        if (position < 0 || position >= mAdapter.getItemCount()) return false;
+        Keep item = mAdapter.getItem(position);
+        if (item == null || TextUtils.isEmpty(item.getVodName())) return false;
+        Vod vod = new Vod();
+        vod.setName(item.getVodName());
+        vod.setId(item.getVodId());
+        vod.setPic(item.getVodPic());
+        TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
+            if (tmdb == null || mBinding == null) return;
+            final String key = mHeroKey;
+            // 选完候选先把这张横版剧照铺上，detail（logo/简介/评分）回来再整体刷新
+            String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
+            if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
+            mResolver.resolve(tmdb, item.getVodName(), info -> {
+                if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
+                applyHero(item, info);
+            });
+        }).show(this);
         return true;
     }
 
