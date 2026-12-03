@@ -4,9 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
-import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -27,11 +25,9 @@ public class KeepDotDrawable extends Drawable {
     public static final int FOCUSED = 2;
     public static final int DISABLED = 3;
 
-    private static final int COLOR_RED = 0xFFF04438;
-    private static final int COLOR_RED_DEEP = 0xFFC7302A;
     private static final int COLOR_IDLE = 0x52FFFFFF;
-    /** 红点 / 红线的同一个色：现在整条白（要换回红，把这里和 KeepAxisLayout 的 COLOR_ACTIVE 一起改成 0xFFF04438）。 */
-    private static final int COLOR_ACTIVE = 0xFFFFFFFF;
+    /** 点与线共用的同一个颜色：纯红、全不透明（要换白，把它和 KeepAxisLayout 的 COLOR_ACTIVE 一起改成 0xFFFFFFFF）。 */
+    private static final int COLOR_ACTIVE = 0xFFF04438;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int state = IDLE;
@@ -59,13 +55,10 @@ public class KeepDotDrawable extends Drawable {
         float cy = bounds.centerY();
         paint.setShader(null);
         if (state == FOCUSED) {
-            // 实心点 + 外圈光晕：核心不透明，外侧一圈径向淡出，看着像自己发光
+            // 聚焦：一整颗纯色实心点，不做渐变、不带透明和外发光
             paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(cx, cy, radius,
-                    new int[]{COLOR_ACTIVE, COLOR_ACTIVE, 0x00FFFFFF},
-                    new float[]{0f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+            paint.setColor(COLOR_ACTIVE);
             canvas.drawCircle(cx, cy, radius, paint);
-            paint.setShader(null);
         } else if (state == SELECTED) {
             // 选中未聚焦：同色实心环，不再半透明
             paint.setStyle(Paint.Style.STROKE);
