@@ -223,9 +223,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
-        // 行高 38dp（胶囊 26dp + 上下各 6dp 外边距，与 261124 的 item margin 6dip 一致）：历史三行、建议三行
+        // 行高 38dp（胶囊 26dp + 上下各 6dp 外边距，与 261124 的 item margin 6dip 一致）：历史三行、建议两行
         mBinding.recordRecycler.setMaxHeight(ResUtil.dp2px(38 * 3));
-        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(38 * 3));
+        mBinding.wordRecycler.setMaxHeight(ResUtil.dp2px(38 * 2));
     }
 
 

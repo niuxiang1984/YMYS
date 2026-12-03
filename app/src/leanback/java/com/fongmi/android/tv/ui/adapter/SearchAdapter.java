@@ -212,18 +212,19 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             });
         }
 
-        /** 261124：卡片被聚焦时轻微放大（父容器须 clipChildren=false）。 */
+        /** 261124：只放大海报区（焦框也只包海报），卡名保持原尺寸，pivot 取海报底边。 */
         private void animateScale(android.view.View view, boolean focused) {
-            float target = focused ? 1.08f : 1f;
-            if (view.getScaleX() == target && view.getScaleY() == target) return;
-            if (view.getWidth() > 0 && view.getHeight() > 0) {
-                view.setPivotX(view.getWidth() / 2f);
-                view.setPivotY(view.getHeight() / 2f);
+            android.view.View target = binding.thumb;
+            float want = focused ? 1.08f : 1f;
+            if (target.getScaleX() == want && target.getScaleY() == want) return;
+            if (target.getWidth() > 0 && target.getHeight() > 0) {
+                target.setPivotX(target.getWidth() / 2f);
+                target.setPivotY(target.getHeight());
             }
-            view.animate().cancel();
-            view.animate()
-                    .scaleX(target)
-                    .scaleY(target)
+            target.animate().cancel();
+            target.animate()
+                    .scaleX(want)
+                    .scaleY(want)
                     .setDuration(focused ? 120 : 150)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator())
                     .start();
@@ -241,8 +242,10 @@ public class SearchAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
             binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
             binding.getRoot().setOnKeyListener((v, keyCode, event) -> listener.onItemKey(getBindingAdapterPosition(), keyCode, event));
             boolean focused = binding.getRoot().hasFocus();
-            binding.getRoot().setScaleX(focused ? 1.08f : 1f);
-            binding.getRoot().setScaleY(focused ? 1.08f : 1f);
+            binding.getRoot().setScaleX(1f);
+            binding.getRoot().setScaleY(1f);
+            binding.thumb.setScaleX(focused ? 1.08f : 1f);
+            binding.thumb.setScaleY(focused ? 1.08f : 1f);
             binding.getRoot().setTranslationZ(focused ? 5f : 0f);
             setMarquee(focused);
             ImgUtil.load(item.getName(), item.getPic(), binding.image, width, height);

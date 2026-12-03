@@ -96,6 +96,9 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         holder.itemView.setScaleX(1f);
         holder.itemView.setScaleY(1f);
         holder.itemView.setTranslationZ(0f);
+        holder.binding.imageWrapper.animate().cancel();
+        holder.binding.imageWrapper.setScaleX(1f);
+        holder.binding.imageWrapper.setScaleY(1f);
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
@@ -123,7 +126,13 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         }
 
         private void animateFocus(boolean focused) {
-            View target = itemView;
+            // 261124：聚焦只放大海报区（焦框也只包海报），卡名尺寸和位置恒定，
+            // 否则整卡缩放会把卡名一起推到底边、贴着屏幕下沿。
+            View target = binding.imageWrapper;
+            if (target.getWidth() > 0 && target.getHeight() > 0) {
+                target.setPivotX(target.getWidth() / 2f);
+                target.setPivotY(target.getHeight());
+            }
             target.animate().cancel();
             target.animate()
                     .scaleX(focused ? FOCUS_SCALE : 1f)

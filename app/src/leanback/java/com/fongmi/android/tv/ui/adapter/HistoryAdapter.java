@@ -107,6 +107,9 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         holder.itemView.setScaleX(1f);
         holder.itemView.setScaleY(1f);
         holder.itemView.setTranslationZ(0f);
+        holder.binding.imageWrapper.animate().cancel();
+        holder.binding.imageWrapper.setScaleX(1f);
+        holder.binding.imageWrapper.setScaleY(1f);
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
@@ -134,11 +137,15 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         }
 
         /**
-         * 缩放整张卡（海报 + 卡名一起），与 261124 一致：焦点卡放大时下面的剧名也跟着放大。
-         * imageWrapper 固定 120×180，行高 430px 足够容下 1.08 倍，卡名不会再被顶出屏幕。
+         * 只放大海报区（焦框也只包海报），卡名尺寸和位置恒定。
+         * pivot 取海报底边：向上生长，卡名不会被整体缩放推到屏幕下沿。
          */
         private void animateFocus(boolean focused) {
-            View target = itemView;
+            View target = binding.imageWrapper;
+            if (target.getWidth() > 0 && target.getHeight() > 0) {
+                target.setPivotX(target.getWidth() / 2f);
+                target.setPivotY(target.getHeight());
+            }
             target.animate().cancel();
             target.animate()
                     .scaleX(focused ? FOCUS_SCALE : 1f)

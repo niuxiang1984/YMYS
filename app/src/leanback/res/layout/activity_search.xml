@@ -217,21 +217,21 @@
 
                     </androidx.appcompat.widget.LinearLayoutCompat>
 
-                    <!-- 建议区同样自适应，最多三行 -->
+                    <!-- 建议区固定两行高（38dp/行），超出部分直接裁掉，不再往下溢出压站点行 -->
                     <FrameLayout
                         android:id="@+id/wordFrame"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:clipChildren="false"
-                        android:clipToPadding="false">
+                        android:layout_height="76dp"
+                        android:clipChildren="true"
+                        android:clipToPadding="true">
 
                         <com.fongmi.android.tv.ui.custom.MaxHeightRecyclerView
                             android:id="@+id/wordRecycler"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:nextFocusLeft="@id/keyboard"
                             android:clipChildren="true"
-                            android:clipToPadding="false"
+                            android:clipToPadding="true"
                             android:overScrollMode="never"
                             tools:itemCount="10"
                             tools:listitem="@layout/adapter_search_word" />
@@ -298,7 +298,7 @@
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="215dp"
+                android:layout_height="220dp"
                 android:clipChildren="false"
                 android:clipToPadding="false">
 

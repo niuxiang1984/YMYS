@@ -395,16 +395,20 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     }
 
     private void animateCard(View view, boolean selected) {
-        float target = selected ? CARD_SCALE : 1f;
-        if (view.getScaleX() == target && view.getScaleY() == target) return;
-        if (view.getWidth() > 0 && view.getHeight() > 0) {
-            view.setPivotX(view.getWidth() / 2f);
-            view.setPivotY(view.getHeight() / 2f);
+        // 261124：只放大海报区（焦框也只包海报），卡名保持原尺寸原位置，
+        // 否则整卡缩放会把卡名一起放大会被推到屏幕下沿。
+        View target = view.findViewById(R.id.thumb);
+        if (target == null) target = view;
+        float want = selected ? CARD_SCALE : 1f;
+        if (target.getScaleX() == want && target.getScaleY() == want) return;
+        if (target.getWidth() > 0 && target.getHeight() > 0) {
+            target.setPivotX(target.getWidth() / 2f);
+            target.setPivotY(target.getHeight());
         }
-        view.animate().cancel();
-        view.animate()
-                .scaleX(target)
-                .scaleY(target)
+        target.animate().cancel();
+        target.animate()
+                .scaleX(want)
+                .scaleY(want)
                 .setDuration(selected ? CARD_SCALE_IN_MS : CARD_SCALE_OUT_MS)
                 .start();
         // 261124：聚焦时把卡片抬 5f 的 Z，边框外会有轻微投影层次，失焦归零
