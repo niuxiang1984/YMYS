@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.adapter;
 
+import android.text.TextUtils;
+
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,8 +11,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.databinding.AdapterHistoryPosterBinding;
 import com.fongmi.android.tv.utils.ImgUtil;
+import com.fongmi.android.tv.utils.TmdbManualMatch;
 
 /**
  * 历史页单行卡片适配器（对齐 5.5.6-261124 的 adapter_history_poster）。
@@ -85,9 +89,13 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         holder.binding.name.setText(item.getVodName());
         holder.binding.site.setText(item.getSiteName());
         holder.binding.site.setVisibility(item.getSiteVisible());
-        holder.binding.tmdbTag.setVisibility(item.getTmdbId() > 0 ? View.VISIBLE : View.GONE);
+        // 261124：手动匹配过的条目按 TMDB 那张竖海报画，右上角亮 TMDB 小字
+        TmdbItem manual = TmdbManualMatch.find(item.getSiteKey(), item.getVodId(), item.getVodName());
+        String tmdbPoster = TmdbManualMatch.posterOf(manual);
+        boolean matched = item.getTmdbId() > 0 || manual != null;
+        holder.binding.tmdbTag.setVisibility(matched ? View.VISIBLE : View.GONE);
         holder.binding.delete.setVisibility(delete ? View.VISIBLE : View.GONE);
-        ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
+        ImgUtil.load(item.getVodName(), TextUtils.isEmpty(tmdbPoster) ? item.getVodPic() : tmdbPoster, holder.binding.image);
         holder.setMarquee(holder.itemView.hasFocus());
     }
 

@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.holder;
 
+import android.text.TextUtils;
 import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.NonNull;
@@ -10,6 +11,7 @@ import com.fongmi.android.tv.databinding.AdapterVodRectBinding;
 import com.fongmi.android.tv.ui.base.BaseVodHolder;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.ImgUtil;
+import com.fongmi.android.tv.utils.TmdbManualMatch;
 
 public class VodRectHolder extends BaseVodHolder {
 
@@ -47,11 +49,13 @@ public class VodRectHolder extends BaseVodHolder {
         binding.remark.setVisibility(badge != 0 ? badge : item.getRemarkVisible());
         binding.name.setVisibility(item.getNameVisible());
         // TMDB 角标：手动选过候选 / 条目自带 tmdb 数据才亮（261124 首页卡片就是这个样子）
-        binding.tmdbTag.setVisibility(item.isTmdbMatched() ? android.view.View.VISIBLE : android.view.View.GONE);
+        com.fongmi.android.tv.bean.TmdbItem manual = TmdbManualMatch.find(item.getSiteKey(), item.getId(), item.getName());
+        binding.tmdbTag.setVisibility(item.isTmdbMatched() || manual != null ? android.view.View.VISIBLE : android.view.View.GONE);
         binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
         binding.getRoot().setOnLongClickListener(v -> listener.onLongClick(item));
-        // 海报一律铺满卡片（centerCrop），不留黑边
-        ImgUtil.load(item.getName(), item.getPic(), binding.image, true);
+        // 海报一律铺满卡片（centerCrop），不留黑边；手动匹配过的条目用 TMDB 那张竖海报
+        String tmdbPoster = TmdbManualMatch.posterOf(manual);
+        ImgUtil.load(item.getName(), TextUtils.isEmpty(tmdbPoster) ? item.getPic() : tmdbPoster, binding.image, true);
         // 放大不在 holder 里做：leanback 的 ItemBridgeAdapter 会重设 focus 监听，
         // 统一交给 HomeV2Activity 的 selected 回调处理（selected 状态比 focus 稳）。
         binding.getRoot().setOnFocusChangeListener(null);

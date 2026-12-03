@@ -25,6 +25,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHistoryBinding;
 import com.fongmi.android.tv.event.ConfigEvent;
@@ -38,6 +39,7 @@ import com.fongmi.android.tv.ui.dialog.TmdbMatchDialog;
 import com.fongmi.android.tv.ui.dialog.ViewingReportRangeDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.TmdbManualMatch;
 import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -204,7 +206,7 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         hidePosterCard();
         // 261124 不在切卡时先铺站点竖图：上一张剧照原地留着，等 TMDB 横版剧照回来再交叉淡入，
         // 这样切卡过程中整屏画面不会先转黑、也不会先闪一下竖海报。
-        if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, "");
+        if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, TmdbManualMatch.posterOf(TmdbManualMatch.find(item.getSiteKey(), item.getVodId(), item.getVodName())));
         bindEpisodeChip(item);
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
@@ -214,6 +216,16 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         mBinding.heroDescText.setVisibility(View.INVISIBLE);
         mBinding.btnResume.setVisibility(View.VISIBLE);
         bindProgress(item);
+        // 手动选过 TMDB 候选的条目，hero 直接按那条候选取图/logo/简介/评分；
+        // 按剧名自动匹配会把用户的选择覆盖掉（切一张卡再切回来就"变回以前的样子"）
+        TmdbItem manual = TmdbManualMatch.find(item.getSiteKey(), item.getVodId(), item.getVodName());
+        if (manual != null) {
+            mResolver.resolve(manual, item.getVodName(), info -> {
+                if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
+                applyHero(item, info);
+            });
+            return;
+        }
         mResolver.resolve(item.getVodName(), parseYear(item.getYear()), info -> {
             if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
             applyHero(item, info);
@@ -445,11 +457,16 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
             if (tmdb == null || mBinding == null) return;
             final String key = mHeroKey;
+            // 手动选择落盘：切卡片 / 退出重进之后 hero 与卡片仍按这条候选走
+            TmdbManualMatch.remember(item.getSiteKey(), item.getVodId(), item.getVodName(), tmdb);
+            String cardPoster = TmdbManualMatch.posterOf(tmdb);
+            // 列表卡片的海报和右上 TMDB 小字都从这条选择派生，立刻重绑这张卡
+            int index = mAdapter.getItems().indexOf(item);
+            if (index >= 0) mAdapter.notifyItemChanged(index);
             // 选完候选先把这张横版剧照铺上，detail（logo/简介/评分）回来再整体刷新
             String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
             if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
-            // 小卡片正显示时立即换成候选的竖版海报，跟大海报一起换
-            String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());
+            // 小卡片正显示时立刻换成候选的竖版海报，跟大海报一起换
             if (!TextUtils.isEmpty(cardPoster) && mBinding.posterCard.getVisibility() == View.VISIBLE) showPosterCard(item, cardPoster);
             mResolver.resolve(tmdb, item.getVodName(), info -> {
                 if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;

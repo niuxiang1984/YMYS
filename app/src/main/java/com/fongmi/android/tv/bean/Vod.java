@@ -88,6 +88,8 @@ public class Vod implements Parcelable, Diffable<Vod> {
     @ElementList(entry = "dd", required = false, inline = true)
     private List<Flag> vodFlags;
     private Site site;
+    /** 列表来源站点 key（首页列表的 Vod 不带 site 对象，手动 TMDB 匹配要用它当缓存键）。 */
+    private transient String siteKey;
 
     public Vod() {
     }
@@ -292,7 +294,12 @@ public class Vod implements Parcelable, Diffable<Vod> {
     }
 
     public String getSiteKey() {
+        if (siteKey != null && !siteKey.isEmpty()) return siteKey;
         return getSite() == null ? "" : getSite().getKey();
+    }
+
+    public void setSiteKey(String siteKey) {
+        this.siteKey = siteKey;
     }
 
     public int getSiteVisible() {

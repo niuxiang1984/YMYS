@@ -60,6 +60,7 @@ import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.TmdbManualMatch;
 import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import java.util.ArrayList;
@@ -516,6 +517,10 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
     private void onResult(Result result) {
         if (isFinishing()) return;
         List<Vod> list = result.getList();
+        // 首页列表的 Vod 不带 site 对象，手动 TMDB 匹配要按「站点 key + vodId」落盘，
+        // 这里统一补上来源 key（卡片角标/海报也用它回查）
+        String siteKey = homeKey();
+        for (Vod vod : list) if (TextUtils.isEmpty(vod.getSiteKey())) vod.setSiteKey(siteKey);
         if (mAppending) {
             mAppending = false;
             mPageCount = result.getPageCount();
@@ -728,13 +733,15 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         mBinding.heroDescText.setText(desc);
         mBinding.heroDescText.setVisibility(TextUtils.isEmpty(desc) ? View.INVISIBLE : View.VISIBLE);
         hidePosterCard();
+        TmdbItem manual = mManualMatches.get(vod.getName());
+        if (manual == null) manual = TmdbManualMatch.find(vod.getSiteKey(), vod.getId(), vod.getName());
         // TMDB 结果回来之前先按站点海报排一次右上小卡片：没有剧照 / TMDB 没命中时它就留在那儿，
-        // 有剧照的话 applyHero 里剧照一铺上就会把它收掉（和 261124 的时序一样）
-        schedulePosterCard(vod, "", "");
+        // 有剧照的话 applyHero 里剧照一铺上就会把它收掉（和 261124 的时序一样）。
+        // 手动选过的条目先按候选竖海报排，切卡回来不会先闪一帧站点图。
+        schedulePosterCard(vod, TmdbManualMatch.posterOf(manual), "");
         mHeroKey = vod.getName() + "|" + vod.getId();
         String key = mHeroKey;
         int year = parseYear(vod.getYear());
-        TmdbItem manual = mManualMatches.get(vod.getName());
         if (manual != null) {
             mResolver.resolve(manual, vod.getName(), info -> {
                 if (isFinishing() || !key.equals(mHeroKey)) return;
@@ -1022,6 +1029,9 @@ public class HomeV2Activity extends BaseActivity implements VodPresenter.OnClick
         TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
             if (v == null || tmdb == null) return;
             mManualMatches.put(v.getName(), tmdb);
+            // 手动选择必须落盘（261124 同款）：否则切走再切回来、或重进页面，
+            // hero 又会按剧名自动匹配回原来那一条
+            TmdbManualMatch.remember(v.getSiteKey(), v.getId(), v.getName(), tmdb);
             // 261124：选了别的候选，首页这张小卡片的竖海报也要跟着换成 TMDB 那张，并亮 TMDB 角标
             v.setTmdbMatched(true);
             String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());

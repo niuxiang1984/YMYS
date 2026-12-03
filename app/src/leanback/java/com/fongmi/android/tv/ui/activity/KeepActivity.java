@@ -31,6 +31,7 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.TmdbItem;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityKeepBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -47,6 +48,7 @@ import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SeasonCalendar;
+import com.fongmi.android.tv.utils.TmdbManualMatch;
 import com.fongmi.android.tv.utils.TmdbImageSelector;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -393,7 +395,8 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mHeroPosition = position;
         mHeroInfo = null;
         hidePosterCard();
-        if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, "");
+        TmdbItem manual = TmdbManualMatch.find(item.getSiteKey(), item.getVodId(), item.getVodName());
+        if (!mBinding.heroBg.hasArtwork()) showPosterCard(item, TmdbManualMatch.posterOf(manual));
         fillSiteRow(item);
         mBinding.heroNameText.setText(item.getVodName());
         mBinding.heroNameText.setVisibility(View.VISIBLE);
@@ -401,6 +404,14 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mBinding.heroMetaText.setText(buildMeta(item, null));
         mBinding.heroMetaText.setVisibility(View.VISIBLE);
         mBinding.heroDescText.setVisibility(View.INVISIBLE);
+        // 手动选过 TMDB 候选的收藏，hero 一律按那条候选画；按剧名自动匹配会覆盖用户的选择
+        if (manual != null) {
+            mResolver.resolve(manual, item.getVodName(), info -> {
+                if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
+                applyHero(item, info);
+            });
+            return;
+        }
         mResolver.resolve(item.getVodName(), 0, info -> {
             if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
             applyHero(item, info);
@@ -863,11 +874,16 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         TmdbMatchDialog.create().vod(vod).listener((v, tmdb, season) -> {
             if (tmdb == null || mBinding == null) return;
             final String key = mHeroKey;
+            // 手动选择落盘：切卡片 / 退出重进后 hero 和卡片仍按这条候选走
+            TmdbManualMatch.remember(item.getSiteKey(), item.getVodId(), item.getVodName(), tmdb);
+            String cardPoster = TmdbManualMatch.posterOf(tmdb);
+            // 列表卡片的海报与右上 TMDB 小字都从这条选择派生，立刻重绑这张卡
+            int index = mAdapter.getItems().indexOf(item);
+            if (index >= 0) mAdapter.notifyItemChanged(index);
             // 选完候选先把这张横版剧照铺上，detail（logo/简介/评分）回来再整体刷新
             String quick = TmdbImageSelector.tierUrl(tmdb.getBackdropUrl(), "w1920");
             if (!TextUtils.isEmpty(quick)) mBinding.heroBg.loadArtwork(quick, this::hidePosterCard, null);
             // 小卡片正显示时立即换成候选的竖版海报，跟大海报一起换
-            String cardPoster = TmdbImageSelector.posterTier(tmdb.getPosterUrl());
             if (!TextUtils.isEmpty(cardPoster) && mBinding.posterCard.getVisibility() == View.VISIBLE) showPosterCard(item, cardPoster);
             mResolver.resolve(tmdb, item.getVodName(), info -> {
                 if (isFinishing() || isDestroyed() || !key.equals(mHeroKey)) return;
