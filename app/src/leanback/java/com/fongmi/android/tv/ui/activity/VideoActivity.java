@@ -528,15 +528,25 @@ private boolean runtimeSourceOnly;
     private void enterDetailFullOnce() {
         if (mDetailFullApplied) return;
         if (!getIntent().getBooleanExtra(EXTRA_FROM_DETAIL_FULL, false)) return;
-        mDetailFullApplied = true;
         App.post(() -> {
             try {
-                if (isFinishing() || isDestroyed()) return;
-                if (!isFullscreen()) enterFullscreen();
-            } catch (Throwable t) {
+                if (isFinishing() || isDestroyed() || mDetailFullApplied) return;
+                if (isFullscreen()) {
+                    mDetailFullApplied = true;
+                    return;
+                }
+                enterFullscreen();
+                mDetailFullApplied = isFullscreen();
+            } catch (Throwable ignored) {
             }
-        }, 300);
+        }, 400);
     }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        enterDetailFullOnce();
+    }
+
     private History mHistory;
     private OriginHistoryPlayback mOrigin;
     private boolean mOriginFallbackPending;
@@ -1064,6 +1074,8 @@ private boolean runtimeSourceOnly;
             intent.putExtra(EXTRA_RESUME_HISTORY_KEY, HistoryResumePayload.encode(resumeHistory));
         }
         putIntentPlaybackSelection(intent, playFlag, playFlagKey, playEpisodeName, playEpisodeUrl);
+        // 任何"直接播"的入口（首页卡片续播、历史续播等）都直接铺满全屏，不再落在小窗+侧栏详情的过渡态
+        intent.putExtra(EXTRA_FROM_DETAIL_FULL, true);
         activity.startActivity(intent);
     }
 
@@ -5187,6 +5199,8 @@ private boolean runtimeSourceOnly;
 
     private void enterFullscreen() {
         mFocus1 = getCurrentFocus();
+        // 从详情页点播放/集数进来：右侧那半屏旧详情面板一起收掉，只留纯播放画面
+        setVideoDetailsVisible(false);
         mBinding.video.requestFocus();
         mBinding.video.setForeground(null);
         mBinding.video.setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -5198,6 +5212,7 @@ private boolean runtimeSourceOnly;
 
     private void exitFullscreen() {
         cancelKeySeek();
+        if (!mAudioStageVisible) setVideoDetailsVisible(true);
         if (mAudioStageVisible) {
             mBinding.video.setForeground(null);
             mBinding.video.setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));

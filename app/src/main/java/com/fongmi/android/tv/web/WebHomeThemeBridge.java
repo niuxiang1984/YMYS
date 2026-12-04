@@ -22,6 +22,7 @@ import com.fongmi.android.tv.bean.TmdbPerson;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.service.RecommendationFeedbackStore;
+import com.fongmi.android.tv.ui.activity.DetailActivity;
 import com.fongmi.android.tv.ui.activity.SearchActivity;
 import com.fongmi.android.tv.ui.activity.TmdbDetailActivity;
 import com.fongmi.android.tv.ui.activity.TmdbPersonActivity;
@@ -172,7 +173,7 @@ final class WebHomeThemeBridge {
             if (current == null || !siteKey.equals(current.getKey())) return;
             controller.prepareNativePlayback(() -> {
                 if (!active.getAsBoolean()) return;
-                if (selection == null) VideoActivity.start(activity, siteKey, finalVodId, finalTitle, finalPic, mark);
+                if (selection == null) DetailActivity.start(activity, siteKey, finalVodId, finalTitle, finalPic, mark);
                 else VideoActivity.startDirect(activity, siteKey, finalVodId, finalTitle, finalPic, mark,
                         selection.getFlag(), selection.getEpisodeName(), selection.getEpisodeUrl(), resume);
             });
@@ -281,7 +282,7 @@ final class WebHomeThemeBridge {
             if (com.fongmi.android.tv.api.CatAction.openWebsite(site.getKey(), vodId, pic)) return;
             if (themed) WebThemeDetailActivity.start(activity, target.getManifest().getManifestUrl(),
                     site.getKey(), vodId, title, pic, remarks, content);
-            else TmdbDetailActivity.start(activity, site.getKey(), vodId, title, pic, remarks);
+            else DetailActivity.start(activity, site.getKey(), vodId, title, pic, remarks);
         });
         return "{}";
     }
@@ -294,7 +295,7 @@ final class WebHomeThemeBridge {
         String pic = vod == null || TextUtils.isEmpty(vod.getPic()) ? route.getPic() : vod.getPic();
         String remarks = vod == null || TextUtils.isEmpty(vod.getRemarks()) ? route.getRemarks() : vod.getRemarks();
         postIfActive(active, () -> {
-            TmdbDetailActivity.start(activity, site.getKey(), route.getVodId(), title, pic, remarks);
+            DetailActivity.start(activity, site.getKey(), route.getVodId(), title, pic, remarks);
             activity.finish();
         });
         return "{}";

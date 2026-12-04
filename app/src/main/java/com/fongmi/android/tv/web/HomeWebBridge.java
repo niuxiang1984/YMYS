@@ -18,6 +18,7 @@ import com.fongmi.android.tv.bean.drive.DriveCheckRequest;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DriveCheckService;
 import com.fongmi.android.tv.service.PlaybackService;
+import com.fongmi.android.tv.ui.activity.DetailActivity;
 import com.fongmi.android.tv.ui.activity.KeepActivity;
 import com.fongmi.android.tv.ui.activity.LiveActivity;
 import com.fongmi.android.tv.ui.activity.SearchActivity;
@@ -285,7 +286,7 @@ public class HomeWebBridge {
             if (resume != null) {
                 VideoActivity.startDirect(activity, playSiteKey, vodId, title, pic, null, null, null, null, resume);
             } else {
-                VideoActivity.start(activity, playSiteKey, vodId, title, pic, null, wall, content);
+                DetailActivity.start(activity, playSiteKey, vodId, title, pic, null);
             }
         }));
         return "{}";

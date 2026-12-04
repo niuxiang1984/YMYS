@@ -2,34 +2,40 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="26dp"
-    android:layout_marginEnd="6dp"
-    android:layout_marginBottom="12dp"
-    android:background="@drawable/selector_detail_ep"
+    android:layout_height="wrap_content"
+    android:background="@drawable/selector_episode"
     android:clipChildren="false"
+    android:clipToPadding="false"
     android:focusable="true"
-    android:focusableInTouchMode="true">
+    android:focusableInTouchMode="true"
+    android:nextFocusDown="@id/episode"
+    android:nextFocusUp="@id/flag"
+    android:paddingStart="8dp"
+    android:paddingTop="7dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="7dp">
 
     <TextView
         android:id="@+id/text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
         android:ellipsize="marquee"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
         android:gravity="center"
-        android:includeFontPadding="false"
         android:singleLine="true"
         android:textColor="@android:color/white"
-        android:textSize="12.5sp"
-        tools:text="第01集" />
+        android:textSize="16sp"
+        tools:text="1" />
 
     <ImageView
         android:id="@+id/playing"
-        android:layout_width="11dp"
-        android:layout_height="11dp"
+        android:layout_width="20dp"
+        android:layout_height="25dp"
         android:layout_gravity="end|bottom"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="3dp"
+        android:layout_marginEnd="-9dp"
+        android:layout_marginBottom="-12dp"
+        android:contentDescription="@null"
         android:src="@drawable/ic_ep_playing"
         android:visibility="gone" />
 </FrameLayout>

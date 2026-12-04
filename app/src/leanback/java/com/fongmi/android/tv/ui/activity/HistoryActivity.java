@@ -479,7 +479,7 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
     /** 「查看详情」：与 261124 一致，进这部剧的详情页（带来源站点与记录信息）。 */
     private void onResumeDetail(History item) {
         if (item == null) return;
-        TmdbDetailActivity.startFromHistory(this, item);
+        DetailActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic(), item.getVodRemarks());
     }
 
     @Override

@@ -40,6 +40,7 @@ import com.fongmi.android.tv.ui.activity.HistoryActivity;
 import com.fongmi.android.tv.ui.activity.HistoryResumeCoordinator;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.activity.HomeV2Activity;
+import com.fongmi.android.tv.ui.activity.DetailActivity;
 import com.fongmi.android.tv.ui.activity.TmdbDetailActivity;
 import com.fongmi.android.tv.ui.activity.ViewingReportActivity;
 import com.fongmi.android.tv.ui.adapter.HistoryAdapter;
@@ -569,7 +570,7 @@ public class HistoryFragment extends BaseFragment implements HistoryAdapter.OnCl
 
     private void onResumeDetail(History item) {
         if (item == null || getActivity() == null) return;
-        TmdbDetailActivity.startFromHistory(getActivity(), item);
+        DetailActivity.start(getActivity(), item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic(), item.getVodRemarks());
     }
 
     @Override

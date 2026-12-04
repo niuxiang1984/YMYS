@@ -3,8 +3,10 @@ package com.fongmi.android.tv.ui.activity;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
+import android.text.Spannable;
+import android.text.SpannableString;
 import android.text.TextUtils;
+import android.text.style.ImageSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,6 +41,7 @@ import com.fongmi.android.tv.databinding.ActivityDetailBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
+import com.fongmi.android.tv.ui.dialog.SourceSearchDialog;
 import com.fongmi.android.tv.utils.HeroArtworkResolver;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
@@ -89,6 +92,7 @@ public class DetailActivity extends BaseActivity {
     private FlagAdapter mFlagAdapter;
     private EpisodeAdapter mEpisodeAdapter;
     private SegmentAdapter mSegmentAdapter;
+    private SourceSearchDialog mSourceDialog;
 
     @Override
     protected ViewBinding getBinding() {
@@ -111,6 +115,7 @@ public class DetailActivity extends BaseActivity {
 
         initGrids();
         initButtons();
+        updateChangeLabel();
 
         if (!TextUtils.isEmpty(mName)) mBinding.heroNameText.setText(mName);
         mBinding.heroNameText.setVisibility(TextUtils.isEmpty(mPic) ? View.VISIBLE : View.GONE);
@@ -140,7 +145,7 @@ public class DetailActivity extends BaseActivity {
 
     private void initGrids() {
         mBinding.flag.setAdapter(mFlagAdapter = new FlagAdapter());
-        mBinding.flag.addItemDecoration(new SpaceItemDecoration(10));
+        mBinding.flag.addItemDecoration(new SpaceItemDecoration(8));
         mBinding.segment.setAdapter(mSegmentAdapter = new SegmentAdapter());
         mBinding.segment.addItemDecoration(new SpaceItemDecoration(8));
         mBinding.episode.setLayoutManager(new GridLayoutManager(this, 8));
@@ -148,7 +153,7 @@ public class DetailActivity extends BaseActivity {
     }
 
     private void initButtons() {
-        // 261124：播放/收藏/剧圈 三个按钮左右互通，向下落到线路
+        // 261124：播放/收藏/换源 三个按钮左右互通，向下直接落到线路，线路下键直达集数
         mBinding.play.setNextFocusRightId(R.id.keep);
         mBinding.keep.setNextFocusLeftId(R.id.play);
         mBinding.keep.setNextFocusRightId(R.id.change);
@@ -157,10 +162,18 @@ public class DetailActivity extends BaseActivity {
         mBinding.keep.setNextFocusDownId(R.id.flag);
         mBinding.change.setNextFocusDownId(R.id.flag);
         mBinding.flag.setNextFocusUpId(R.id.play);
-        mBinding.flag.setNextFocusDownId(R.id.segment);
+        mBinding.flag.setNextFocusDownId(R.id.episode);
         mBinding.segment.setNextFocusUpId(R.id.flag);
         mBinding.segment.setNextFocusDownId(R.id.episode);
         mBinding.episode.setNextFocusUpId(R.id.segment);
+    }
+
+    /** 收藏后面那个按钮显示当前资源站点名（接口给什么就显示什么），点它触发搜索弹窗（261124 的换源入口）。 */
+    private void updateChangeLabel() {
+        Site site = VodConfig.get().getSite(mKey);
+        String name = site == null ? "" : site.getDisplayName();
+        if (TextUtils.isEmpty(name)) name = mKey;
+        mBinding.change.setText(TextUtils.isEmpty(name) ? "换源" : name);
     }
 
     private void loadDetail() {
@@ -310,6 +323,7 @@ public class DetailActivity extends BaseActivity {
         mKey = key;
         mId = vod.getId();
         mFallbackTried = true;
+        updateChangeLabel();
         bindVod(vod);
     }
 
@@ -454,24 +468,97 @@ public class DetailActivity extends BaseActivity {
     }
 
     private void onChange() {
-        Site site = VodConfig.get().getSite(mKey);
-        String home = site == null ? "" : site.getHomePage();
-        if (TextUtils.isEmpty(home)) {
-            Notify.show("当前站源没有 APP 入口");
+        // 261124：这个按钮就是换源入口，点开跨站点同名搜索弹窗，选中即换线路
+        if (TextUtils.isEmpty(mName)) {
+            Notify.show("片名还没加载出来，稍后再试");
             return;
         }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(home)));
-        } catch (Throwable e) {
-            Notify.show("打开失败");
+        List<Site> sites = new ArrayList<>();
+        for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) sites.add(site);
+        if (sites.isEmpty()) {
+            Notify.show("没有可搜索的站点");
+            return;
         }
+        if (mSourceDialog != null) mSourceDialog.dismiss();
+        mSourceDialog = SourceSearchDialog.create(this).keyword(mName).sites(sites).filter("")
+                .listener(new SourceSearchDialog.Listener() {
+                    @Override
+                    public void onItemClick(Vod item) {
+                        switchSource(item);
+                    }
+
+                    @Override
+                    public void onSitesChanged(List<Site> changed) {
+                        searchSources(changed);
+                    }
+                });
+        mSourceDialog.show();
+        searchSources(sites);
+    }
+
+    /** 跨站点搜同名资源，结果增量塞进弹窗（和首页长按卡片的换源一致）。 */
+    private void searchSources(List<Site> sites) {
+        final SourceSearchDialog dialog = mSourceDialog;
+        if (dialog == null) return;
+        dialog.restart();
+        final String name = mName;
+        final int total = sites.size();
+        dialog.setProgress(0, total, total == 0);
+        Task.execute(() -> {
+            int done = 0;
+            for (Site site : sites) {
+                final List<Vod> hits = new ArrayList<>();
+                try {
+                    Result result = SiteApi.searchContent(site, name, true, "1");
+                    List<Vod> list = result == null ? null : result.getList();
+                    if (list != null) {
+                        for (Vod vod : list) {
+                            if (vod == null || TextUtils.isEmpty(vod.getId())) continue;
+                            if (TextUtils.isEmpty(vod.getSiteKey())) vod.setSiteKey(site.getKey());
+                            hits.add(vod);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                final int current = ++done;
+                App.post(() -> {
+                    if (mSourceDialog != dialog) return;
+                    if (!hits.isEmpty()) dialog.addAll(hits);
+                    dialog.setProgress(current, total, current >= total);
+                });
+            }
+        });
+    }
+
+    /** 选中别的站点：就地换成那个源的 key/id 重新拉详情，页面不跳转。 */
+    private void switchSource(Vod item) {
+        if (item == null || TextUtils.isEmpty(item.getSiteKey())) return;
+        if (mSourceDialog != null) {
+            mSourceDialog.dismiss();
+            mSourceDialog = null;
+        }
+        mKey = item.getSiteKey();
+        mId = item.getId();
+        if (!TextUtils.isEmpty(item.getName())) mName = item.getName();
+        if (!TextUtils.isEmpty(item.getPic())) mPic = item.getPic();
+        if (!TextUtils.isEmpty(item.getRemarks())) mMark = item.getRemarks();
+        mVod = null;
+        mFlags.clear();
+        mFlag = null;
+        mPage = 0;
+        mFallbackTried = true;
+        if (mFlagAdapter != null) mFlagAdapter.notifyDataSetChanged();
+        if (mEpisodeAdapter != null) mEpisodeAdapter.submit(new ArrayList<>());
+        updateChangeLabel();
+        updateKeepIcon();
+        loadDetail();
     }
 
     private String historyKey() {
         return mKey.concat(AppDatabase.SYMBOL).concat(mId).concat(AppDatabase.SYMBOL).concat(String.valueOf(VodConfig.getCid()));
     }
 
-    private String buildMeta(Vod vod, HeroArtworkResolver.HeroInfo info) {
+    private CharSequence buildMeta(Vod vod, HeroArtworkResolver.HeroInfo info) {
         List<String> parts = new ArrayList<>();
         String year = info != null && !TextUtils.isEmpty(info.date) && info.date.length() >= 4 ? info.date.substring(0, 4) : vod.getYear();
         if (!TextUtils.isEmpty(year)) parts.add(year);
@@ -486,9 +573,21 @@ public class DetailActivity extends BaseActivity {
             if (sb.length() > 0) sb.append(" · ");
             sb.append(part);
         }
-        if (info != null && info.vote > 0) sb.append(sb.length() > 0 ? " · " : "").append("TMDB ").append(trimScore(info.vote));
-        if (info != null && info.douban > 0) sb.append(sb.length() > 0 ? " · " : "").append("豆瓣 ").append(trimScore(info.douban));
-        return sb.toString();
+        // 261124 只在末尾挂一个豆瓣「豆」图标 + 分数
+        double score = info == null ? 0 : (info.douban > 0 ? info.douban : info.vote);
+        if (score <= 0) return sb.toString();
+        String head = sb.length() == 0 ? "" : sb + " · ";
+        SpannableString text = new SpannableString(head + "  " + trimScore(score));
+        try {
+            Drawable icon = ResUtil.getDrawable(R.drawable.ic_douban_dou);
+            int size = ResUtil.dp2px(14);
+            icon.setBounds(0, 0, size, size);
+            int start = head.length();
+            text.setSpan(new ImageSpan(icon, ImageSpan.ALIGN_BOTTOM), start, start + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } catch (Throwable ignored) {
+            return head + trimScore(score);
+        }
+        return text;
     }
 
     private String trimScore(double score) {
@@ -508,13 +607,17 @@ public class DetailActivity extends BaseActivity {
         return text == null ? "" : text;
     }
 
+    /** 261124 集数格用的是 Episode.getDisplayName()，源给的是数字就显示数字。 */
     private String episodeLabel(Episode episode) {
         if (mRawName) {
-            String name = episode.getDisplayName();
-            return TextUtils.isEmpty(name) ? episode.getName() : name;
+            String raw = episode.getName();
+            if (!TextUtils.isEmpty(raw)) return raw;
         }
-        int index = Math.max(episode.getIndex(), 0) + 1;
-        return String.format(Locale.CHINA, "第%02d集", index);
+        String name = episode.getDisplayName();
+        if (!TextUtils.isEmpty(name)) return name;
+        name = episode.getName();
+        if (!TextUtils.isEmpty(name)) return name;
+        return String.valueOf(Math.max(episode.getIndex(), 0) + 1);
     }
 
     // ---------------- adapters ----------------
@@ -651,6 +754,15 @@ public class DetailActivity extends BaseActivity {
             holder.itemView.setSelected(current);
             holder.playing.setVisibility(current ? View.VISIBLE : View.GONE);
             holder.itemView.setOnClickListener(v -> play(episode));
+            // 261124 zn0：格子间距 8dp 由 adapter 均分，首列/末列、首行外侧不留白
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) holder.itemView.getLayoutParams();
+            int gap = ResUtil.dp2px(4);
+            int col = position % 8;
+            lp.leftMargin = col == 0 ? 0 : gap;
+            lp.rightMargin = col == 7 ? 0 : gap;
+            lp.topMargin = position < 8 ? 0 : gap;
+            lp.bottomMargin = gap;
+            holder.itemView.setLayoutParams(lp);
         }
 
         @Override
