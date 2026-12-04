@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.text.Spannable;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.view.LayoutInflater;
@@ -558,36 +559,41 @@ public class DetailActivity extends BaseActivity {
         return mKey.concat(AppDatabase.SYMBOL).concat(mId).concat(AppDatabase.SYMBOL).concat(String.valueOf(VodConfig.getCid()));
     }
 
+    /** 与首页第一行同一套写法：年份 · 集数 · 类型 · TMDB 分（TMDB 图标）· 豆瓣分（豆瓣图标）。 */
     private CharSequence buildMeta(Vod vod, HeroArtworkResolver.HeroInfo info) {
-        List<String> parts = new ArrayList<>();
+        SpannableStringBuilder sb = new SpannableStringBuilder();
         String year = info != null && !TextUtils.isEmpty(info.date) && info.date.length() >= 4 ? info.date.substring(0, 4) : vod.getYear();
-        if (!TextUtils.isEmpty(year)) parts.add(year);
+        appendMetaPart(sb, year);
         String episodes = info == null ? "" : info.episodesText;
         if (TextUtils.isEmpty(episodes)) episodes = vod.getRemarks();
-        if (!TextUtils.isEmpty(episodes)) parts.add(episodes);
+        appendMetaPart(sb, episodes);
         String type = vod.getTypeName();
         if (TextUtils.isEmpty(type) && info != null) type = info.genre;
-        if (!TextUtils.isEmpty(type)) parts.add(type.replace(",", " / "));
-        StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (sb.length() > 0) sb.append(" · ");
-            sb.append(part);
-        }
-        // 261124 只在末尾挂一个豆瓣「豆」图标 + 分数
-        double score = info == null ? 0 : (info.douban > 0 ? info.douban : info.vote);
-        if (score <= 0) return sb.toString();
-        String head = sb.length() == 0 ? "" : sb + " · ";
-        SpannableString text = new SpannableString(head + "  " + trimScore(score));
+        if (!TextUtils.isEmpty(type)) type = type.replace(",", " / ");
+        appendMetaPart(sb, type);
+        if (info != null && info.vote > 0) appendMetaScore(sb, R.drawable.ic_tmdb_logo, info.vote);
+        if (info != null && info.douban > 0) appendMetaScore(sb, R.drawable.ic_douban_dou, info.douban);
+        return sb;
+    }
+
+    private void appendMetaPart(SpannableStringBuilder sb, String value) {
+        if (TextUtils.isEmpty(value)) return;
+        if (sb.length() > 0) sb.append(" · ");
+        sb.append(value.trim());
+    }
+
+    private void appendMetaScore(SpannableStringBuilder sb, int res, double value) {
+        sb.append(" · ");
         try {
-            Drawable icon = ResUtil.getDrawable(R.drawable.ic_douban_dou);
-            int size = ResUtil.dp2px(14);
-            icon.setBounds(0, 0, size, size);
-            int start = head.length();
-            text.setSpan(new ImageSpan(icon, ImageSpan.ALIGN_BOTTOM), start, start + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            Drawable drawable = ResUtil.getDrawable(res);
+            if (drawable != null) {
+                int size = ResUtil.dp2px(16);
+                drawable.setBounds(0, 0, size, size);
+                sb.append(" ", new ImageSpan(drawable, ImageSpan.ALIGN_BOTTOM), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
         } catch (Throwable ignored) {
-            return head + trimScore(score);
         }
-        return text;
+        sb.append(" ").append(trimScore(value));
     }
 
     private String trimScore(double score) {
