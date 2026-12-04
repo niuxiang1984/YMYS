@@ -760,14 +760,15 @@ public class DetailActivity extends BaseActivity {
             holder.itemView.setSelected(current);
             holder.playing.setVisibility(current ? View.VISIBLE : View.GONE);
             holder.itemView.setOnClickListener(v -> play(episode));
-            // 261124 zn0：格子间距 8dp 由 adapter 均分，首列/末列、首行外侧不留白
+            // 261124 zn0：格子间距由 adapter 均分 —— 横向 8dp（首列/末列外侧 0），纵向 4dp（首行外侧 0）
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) holder.itemView.getLayoutParams();
-            int gap = ResUtil.dp2px(4);
+            int gapH = ResUtil.dp2px(4);
+            int gapV = 0;
             int col = position % 8;
-            lp.leftMargin = col == 0 ? 0 : gap;
-            lp.rightMargin = col == 7 ? 0 : gap;
-            lp.topMargin = position < 8 ? 0 : gap;
-            lp.bottomMargin = gap;
+            lp.leftMargin = col == 0 ? 0 : gapH;
+            lp.rightMargin = col == 7 ? 0 : gapH;
+            lp.topMargin = position < 8 ? 0 : gapV;
+            lp.bottomMargin = gapV;
             holder.itemView.setLayoutParams(lp);
         }
 
